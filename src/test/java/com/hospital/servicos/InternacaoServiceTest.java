@@ -4,6 +4,8 @@ import com.hospital.dtos.InternacaoDTO;
 import com.hospital.dtos.InternacaoRequestDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.QuartoLotadoException;
+import com.hospital.excecoes.QuartoSemVagasException;
+import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.InternacaoRepository;
 import com.hospital.repositorios.PacienteRepository;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
@@ -17,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -248,7 +251,96 @@ class InternacaoServiceTest {
         when(quartoRepository.findById(1L)).thenReturn(Optional.of(quarto));
         when(internacaoRepository.existsByPacienteIdAndStatus(1L, StatusInternacao.EM_ANDAMENTO)).thenReturn(true);
 
-        assertThrows(com.hospital.excecoes.RegraNegocioException.class, () -> internacaoService.realizarInternacao(dto));
+        assertThrows(RegraNegocioException.class, () -> internacaoService.realizarInternacao(dto));
         assertEquals(0, quarto.getOcupacaoAtual());
+    }
+
+    @Test
+    void realizarInternacao_DeveLancarQuartoSemVagasException_QuandoCapacidadeAtingida() {
+        quarto.setOcupacaoAtual(2);
+        quarto.setSituacao(StatusQuarto.OCUPADO);
+        InternacaoRequestDTO dto = new InternacaoRequestDTO(1L, 1L, 1L, LocalDateTime.now(), LocalDate.now().plusDays(2), "Observação");
+
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(quartoRepository.findById(1L)).thenReturn(Optional.of(quarto));
+        when(internacaoRepository.existsByPacienteIdAndStatus(1L, StatusInternacao.EM_ANDAMENTO)).thenReturn(false);
+
+        assertThrows(QuartoSemVagasException.class, () -> internacaoService.realizarInternacao(dto));
+        verify(internacaoRepository, never()).save(any(Internacao.class));
+    }
+
+    @Test
+    void fluxoCompleto_LotarQuartoDarAltaEAtualizarDisponibilidadeParaNovaInternacao() {
+        Paciente segundoPaciente = new Paciente(2L, "Maria Souza", "987.654.321-11", LocalDate.of(1985, 8, 10), "31977776666", "Rua B", "maria@email.com");
+        Quarto apartamento = new Apartamento(3L, "A-301", 3, 1, 0, StatusQuarto.DISPONIVEL, true);
+
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(segundoPaciente));
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(quartoRepository.findById(3L)).thenReturn(Optional.of(apartamento));
+        when(internacaoRepository.existsByPacienteIdAndStatus(1L, StatusInternacao.EM_ANDAMENTO)).thenReturn(false);
+        when(internacaoRepository.existsByPacienteIdAndStatus(2L, StatusInternacao.EM_ANDAMENTO)).thenReturn(false);
+        when(internacaoRepository.save(any(Internacao.class))).thenAnswer(invocation -> {
+            Internacao i = invocation.getArgument(0);
+            if (i.getId() == null) {
+                i.setId(50L);
+            }
+            return i;
+        });
+
+        InternacaoRequestDTO req1 = new InternacaoRequestDTO(1L, 1L, 3L, LocalDateTime.now().minusHours(4), LocalDate.now().plusDays(2), "Internação 1");
+        internacaoService.realizarInternacao(req1);
+        assertEquals(StatusQuarto.OCUPADO, apartamento.getSituacao());
+        assertFalse(apartamento.temVagaDisponivel());
+
+        InternacaoRequestDTO req2 = new InternacaoRequestDTO(2L, 1L, 3L, LocalDateTime.now(), LocalDate.now().plusDays(2), "Internação 2");
+        assertThrows(QuartoSemVagasException.class, () -> internacaoService.realizarInternacao(req2));
+
+        Internacao ativa = new Internacao(50L, paciente, profissional, apartamento, LocalDateTime.now().minusHours(4), LocalDate.now().plusDays(2), null, "Internação 1", StatusInternacao.EM_ANDAMENTO);
+        when(internacaoRepository.findById(50L)).thenReturn(Optional.of(ativa));
+
+        InternacaoDTO alta = internacaoService.darAlta(50L, "Alta sem intercorrências");
+        assertEquals(StatusInternacao.ALTA, alta.getStatus());
+        assertTrue(alta.getObservacoes().contains("Alta sem intercorrências"));
+        assertEquals(StatusQuarto.DISPONIVEL, apartamento.getSituacao());
+        assertEquals(0, apartamento.getOcupacaoAtual());
+
+        InternacaoDTO novaInternacao = internacaoService.realizarInternacao(req2);
+        assertEquals(StatusInternacao.EM_ANDAMENTO, novaInternacao.getStatus());
+        assertEquals(1, apartamento.getOcupacaoAtual());
+    }
+
+    @Test
+    void buscarHistoricoPorPacienteQuartoEPeriodo_ComSucesso() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 10, 1, 0, 0);
+        LocalDateTime fim = LocalDateTime.of(2026, 10, 31, 23, 59);
+        Internacao registro = new Internacao(15L, paciente, profissional, quarto,
+                LocalDateTime.of(2026, 10, 10, 14, 0), LocalDate.of(2026, 10, 12),
+                LocalDateTime.of(2026, 10, 12, 11, 0), "Recuperado", StatusInternacao.ALTA);
+
+        when(internacaoRepository.findByPacienteIdOrderByDataEntradaDesc(1L)).thenReturn(List.of(registro));
+        when(internacaoRepository.findByQuartoIdOrderByDataEntradaDesc(1L)).thenReturn(List.of(registro));
+        when(internacaoRepository.findByDataEntradaBetweenOrderByDataEntradaDesc(inicio, fim)).thenReturn(List.of(registro));
+
+        assertEquals(1, internacaoService.buscarHistoricoPorPaciente(1L).size());
+        assertEquals(1, internacaoService.buscarHistoricoPorQuarto(1L).size());
+        assertEquals(1, internacaoService.buscarHistoricoPorPeriodo(inicio, fim).size());
+        assertThrows(RegraNegocioException.class, () -> internacaoService.buscarHistoricoPorPeriodo(fim, inicio));
+    }
+
+    @Test
+    void filtrarInternacoes_ComPredicate() {
+        Internacao ativa = new Internacao(1L, paciente, profissional, quarto,
+                LocalDateTime.now().minusDays(1), LocalDate.now().plusDays(2), null, "Ativa", StatusInternacao.EM_ANDAMENTO);
+        Internacao concluida = new Internacao(2L, paciente, profissional, quarto,
+                LocalDateTime.now().minusDays(5), LocalDate.now().minusDays(2), LocalDateTime.now().minusDays(2), "Alta", StatusInternacao.ALTA);
+
+        when(internacaoRepository.findAll()).thenReturn(List.of(ativa, concluida));
+
+        List<InternacaoDTO> apenasAltas = internacaoService.filtrarInternacoes(i -> i.getStatus() == StatusInternacao.ALTA);
+
+        assertEquals(1, apenasAltas.size());
+        assertEquals(2L, apenasAltas.get(0).getId());
     }
 }
