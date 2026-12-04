@@ -7,6 +7,7 @@ import com.hospital.dtos.PacienteDTO;
 import com.hospital.dtos.QuartoDTO;
 import com.hospital.entidades.StatusInternacao;
 import com.hospital.excecoes.QuartoLotadoException;
+import com.hospital.excecoes.QuartoSemVagasException;
 import com.hospital.servicos.InternacaoService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -169,5 +170,42 @@ class InternacaoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10L))
                 .andExpect(jsonPath("$.observacoes").value("Nova observação atualizada"));
+    }
+
+    @Test
+    @DisplayName("Deve retornar 409 Conflict quando lançar QuartoSemVagasException")
+    void deveRetornar409ParaQuartoSemVagasException() throws Exception {
+        InternacaoRequestDTO request = new InternacaoRequestDTO(1L, 2L, 3L, LocalDateTime.now(), LocalDate.now().plusDays(3), "Observacao");
+
+        when(internacaoService.realizarInternacao(any(InternacaoRequestDTO.class)))
+                .thenThrow(new QuartoSemVagasException("101-A", 2));
+
+        mockMvc.perform(post("/internacoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Conflito de regra de negócio"))
+                .andExpect(jsonPath("$.message").value("O quarto 101-A não possui vagas disponíveis (capacidade máxima: 2 leito(s))."));
+    }
+
+    @Test
+    @DisplayName("Deve consultar histórico de internações por paciente e por quarto")
+    void deveConsultarHistoricoPorPacienteEPorQuarto() throws Exception {
+        InternacaoDTO dto = new InternacaoDTO();
+        dto.setId(7L);
+        dto.setStatus(StatusInternacao.ALTA);
+
+        when(internacaoService.buscarHistoricoPorPaciente(1L)).thenReturn(List.of(dto));
+        when(internacaoService.buscarHistoricoPorQuarto(3L)).thenReturn(List.of(dto));
+
+        mockMvc.perform(get("/internacoes/paciente/1/historico"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7L));
+
+        mockMvc.perform(get("/internacoes/quarto/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("ALTA"));
     }
 }
