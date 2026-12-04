@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,13 +59,10 @@ public class InternacaoService {
         internacao.setObservacoes(dto.getObservacoes());
         internacao.setStatus(StatusInternacao.EM_ANDAMENTO);
 
-        if (internacao.getDataPrevistaAlta() != null
-                && internacao.getDataPrevistaAlta().isBefore(internacao.getDataEntrada().toLocalDate())) {
-            throw new RegraNegocioException("A data prevista de alta não pode ser anterior à data de entrada.");
-        }
+        internacao.validarDatas();
 
         // O próprio quarto verifica manutenção, vagas e os requisitos do seu tipo (ex.: UTI exige justificativa)
-        // e ocupa o leito; lança QuartoLotadoException se não houver vaga.
+        // e ocupa o leito; lança QuartoSemVagasException se não houver vaga.
         quarto.registrarAdmissao(internacao);
         quartoRepository.save(quarto);
 
@@ -74,19 +72,15 @@ public class InternacaoService {
 
     @Transactional
     public InternacaoDTO darAlta(Long internacaoId) {
+        return darAlta(internacaoId, null);
+    }
+
+    @Transactional
+    public InternacaoDTO darAlta(Long internacaoId, String observacoesAlta) {
         Internacao internacao = internacaoRepository.findById(internacaoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + internacaoId));
 
-        if (internacao.getStatus() == StatusInternacao.ALTA) {
-            throw new RegraNegocioException("Esta internação já recebeu alta anteriormente.");
-        }
-
-        if (internacao.getStatus() != StatusInternacao.EM_ANDAMENTO) {
-            throw new RegraNegocioException("Apenas internações em andamento podem receber alta.");
-        }
-
-        internacao.setStatus(StatusInternacao.ALTA);
-        internacao.setDataEfetivaAlta(LocalDateTime.now());
+        internacao.registrarAlta(LocalDateTime.now(), observacoesAlta);
 
         Quarto quarto = internacao.getQuarto();
         quarto.decrementarOcupacao();
@@ -101,15 +95,7 @@ public class InternacaoService {
         Internacao internacao = internacaoRepository.findById(internacaoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + internacaoId));
 
-        if (internacao.getStatus() == StatusInternacao.CANCELADA) {
-            throw new RegraNegocioException("Esta internação já está cancelada.");
-        }
-
-        if (internacao.getStatus() == StatusInternacao.ALTA) {
-            throw new RegraNegocioException("Não é possível cancelar uma internação que já recebeu alta.");
-        }
-
-        internacao.setStatus(StatusInternacao.CANCELADA);
+        internacao.cancelar();
 
         Quarto quarto = internacao.getQuarto();
         quarto.decrementarOcupacao();
@@ -174,6 +160,42 @@ public class InternacaoService {
     @Transactional(readOnly = true)
     public List<InternacaoDTO> buscarPorPaciente(Long pacienteId) {
         return internacaoRepository.findByPacienteId(pacienteId).stream()
+                .map(InternacaoDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InternacaoDTO> buscarHistoricoPorPaciente(Long pacienteId) {
+        return internacaoRepository.findByPacienteIdOrderByDataEntradaDesc(pacienteId).stream()
+                .map(InternacaoDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InternacaoDTO> buscarHistoricoPorQuarto(Long quartoId) {
+        return internacaoRepository.findByQuartoIdOrderByDataEntradaDesc(quartoId).stream()
+                .map(InternacaoDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InternacaoDTO> buscarHistoricoPorPeriodo(LocalDateTime inicio, LocalDateTime fim) {
+        if (inicio == null || fim == null) {
+            throw new RegraNegocioException("As datas de início e fim do período são obrigatórias.");
+        }
+        if (fim.isBefore(inicio)) {
+            throw new RegraNegocioException("A data final do período não pode ser anterior à data inicial.");
+        }
+        return internacaoRepository.findByDataEntradaBetweenOrderByDataEntradaDesc(inicio, fim).stream()
+                .map(InternacaoDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InternacaoDTO> filtrarInternacoes(Predicate<Internacao> criterio) {
+        Predicate<Internacao> filtro = criterio != null ? criterio : i -> true;
+        return internacaoRepository.findAll().stream()
+                .filter(filtro)
                 .map(InternacaoDTO::new)
                 .collect(Collectors.toList());
     }
