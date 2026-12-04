@@ -174,4 +174,17 @@ class QuartoControllerTest {
         mockMvc.perform(delete("/quartos/1")).andExpect(status().isNoContent());
         verify(quartoService).excluir(1L);
     }
+
+    @Test
+    @DisplayName("GET /quartos/{id}/disponibilidade retorna disponibilidade e leitos livres")
+    void deveVerificarDisponibilidadeDoQuarto() throws Exception {
+        when(quartoService.verificarDisponibilidade(1L)).thenReturn(true);
+        when(quartoService.consultarVagasDisponiveis(1L)).thenReturn(4);
+
+        mockMvc.perform(get("/quartos/1/disponibilidade"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quartoId").value(1L))
+                .andExpect(jsonPath("$.disponivel").value(true))
+                .andExpect(jsonPath("$.leitosDisponiveis").value(4));
+    }
 }
