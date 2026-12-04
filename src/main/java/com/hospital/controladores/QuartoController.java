@@ -12,7 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/quartos")
@@ -53,6 +55,16 @@ public class QuartoController {
     @GetMapping("/{id}")
     public ResponseEntity<QuartoDTO> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(quartoService.buscarPorId(id));
+    }
+
+    /** Verifica se o quarto possui vagas disponíveis e quantos leitos livres existem. */
+    @GetMapping("/{id}/disponibilidade")
+    public ResponseEntity<Map<String, Object>> verificarDisponibilidade(@PathVariable Long id) {
+        Map<String, Object> resposta = new LinkedHashMap<>();
+        resposta.put("quartoId", id);
+        resposta.put("disponivel", quartoService.verificarDisponibilidade(id));
+        resposta.put("leitosDisponiveis", quartoService.consultarVagasDisponiveis(id));
+        return ResponseEntity.ok(resposta);
     }
 
     /** Pacientes internados no quarto neste momento. */
