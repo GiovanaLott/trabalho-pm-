@@ -2,6 +2,7 @@ package com.hospital.entidades;
 
 import com.hospital.excecoes.QuartoIndisponivelException;
 import com.hospital.excecoes.QuartoLotadoException;
+import com.hospital.excecoes.QuartoSemVagasException;
 import com.hospital.excecoes.RegraNegocioException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -112,8 +113,21 @@ class QuartoTest {
         @DisplayName("Não ultrapassa a capacidade máxima (regra 5)")
         void naoUltrapassaCapacidade() {
             Quarto quarto = new Apartamento(1L, "A-1", 2, 1, 1, StatusQuarto.OCUPADO, true);
-            assertThrows(QuartoLotadoException.class, () -> quarto.registrarAdmissao(internacaoCom(null)));
+            assertThrows(QuartoSemVagasException.class, () -> quarto.registrarAdmissao(internacaoCom(null)));
+            assertThrows(QuartoLotadoException.class, () -> quarto.validarDisponibilidade());
             assertEquals(1, quarto.getOcupacaoAtual());
+        }
+
+        @Test
+        @DisplayName("Verifica disponibilidade antes da admissão e lança QuartoSemVagasException sem vagas")
+        void validarDisponibilidadeLancaQuartoSemVagas() {
+            Quarto disponivel = new Enfermaria(1L, "E-2", 1, 2, 1, StatusQuarto.DISPONIVEL);
+            assertTrue(disponivel.temVagaDisponivel());
+            assertDoesNotThrow(disponivel::validarDisponibilidade);
+
+            disponivel.incrementarOcupacao();
+            assertFalse(disponivel.temVagaDisponivel());
+            assertThrows(QuartoSemVagasException.class, disponivel::validarDisponibilidade);
         }
 
         @Test
