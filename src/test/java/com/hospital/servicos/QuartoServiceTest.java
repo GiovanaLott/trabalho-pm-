@@ -240,4 +240,28 @@ class QuartoServiceTest {
         assertEquals(2, porUti.leitosOcupados());
         assertEquals(0, porUti.leitosDisponiveis());
     }
+
+    @Test
+    @DisplayName("Verifica disponibilidade e quantidade de vagas livres do quarto")
+    void verificarDisponibilidadeEVagas_ComSucesso() {
+        Quarto semiOcupado = new Enfermaria(1L, "101-A", 1, 4, 1, StatusQuarto.DISPONIVEL);
+        when(quartoRepository.findById(1L)).thenReturn(Optional.of(semiOcupado));
+
+        assertTrue(quartoService.verificarDisponibilidade(1L));
+        assertEquals(3, quartoService.consultarVagasDisponiveis(1L));
+    }
+
+    @Test
+    @DisplayName("Filtra quartos dinamicamente utilizando interface funcional Predicate")
+    void filtrarQuartos_ComPredicate() {
+        Quarto primeiroAndar = new Enfermaria(1L, "101-A", 1, 4, 0, StatusQuarto.DISPONIVEL);
+        Quarto segundoAndar = new Apartamento(2L, "201-B", 2, 1, 1, StatusQuarto.OCUPADO, true);
+        when(quartoRepository.findAllByOrderByAndarAscNumeroIdentificacaoAsc())
+                .thenReturn(List.of(primeiroAndar, segundoAndar));
+
+        List<QuartoDTO> apenasComVagas = quartoService.filtrarQuartos(Quarto::temVagaDisponivel);
+
+        assertEquals(1, apenasComVagas.size());
+        assertEquals("101-A", apenasComVagas.get(0).getNumeroIdentificacao());
+    }
 }
