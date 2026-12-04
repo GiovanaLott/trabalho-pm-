@@ -107,7 +107,7 @@ src/main/java/com/hospital/
      | `UTI` | `UnidadeTerapiaIntensiva` | 1 a 10 | Internação exige justificativa clínica nas observações |
      | `ISOLAMENTO` | `QuartoIsolamento` | exatamente 1 | Tipo de isolamento obrigatório (`CONTATO`, `GOTICULAS`, `AEROSSOIS`) |
    * Situação (`StatusQuarto`): `DISPONIVEL` e `OCUPADO` são calculadas automaticamente pela ocupação; `EM_MANUTENCAO` é definida manualmente.
-   * A ocupação nunca ultrapassa a capacidade máxima: o próprio quarto valida a admissão (`registrarAdmissao`, padrão *Template Method*) e lança `QuartoLotadoException`.
+   * A ocupação nunca ultrapassa a capacidade máxima: o próprio quarto valida a admissão (`registrarAdmissao`, padrão *Template Method*) e lança `QuartoSemVagasException` (subclasse de `QuartoLotadoException`).
    * Só quartos vazios entram em manutenção; quartos em manutenção não recebem internações.
    * A capacidade não pode ser reduzida abaixo da ocupação atual nem sair da faixa do tipo.
    * Número de identificação único. Quartos com internações registradas não podem ser excluídos.
@@ -125,10 +125,11 @@ src/main/java/com/hospital/
      * Transições controladas: apenas consultas em atendimento podem ser concluídas; consultas agendadas ou confirmadas podem ser canceladas ou marcadas como não compareceu; consultas finalizadas (`CONCLUIDA`, `CANCELADA`, `NAO_COMPARECEU`) não permitem alteração de status.
 
 5. **Internações (`InternacaoService`)**:
-   * Verificação de vaga e dos requisitos do tipo de quarto antes de internar (feita pelo próprio `Quarto`).
+   * Verificação de vaga e dos requisitos do tipo de quarto antes de internar (feita pelo próprio `Quarto`, lançando `QuartoSemVagasException` quando sem vagas).
    * A data prevista de alta não pode ser anterior à data de entrada.
-   * Controle automático de ocupação (incremento na entrada e decremento na alta).
+   * Controle automático de ocupação (incremento na entrada e decremento na alta com atualização imediata da disponibilidade do quarto).
    * Bloqueio de internações simultâneas para o mesmo paciente.
+   * Manutenção do histórico completo de internações (datas de entrada, saída e quartos utilizados), com consultas por paciente, quarto, período e filtragem dinâmica via `Predicate<Internacao>`.
 
 6. **Histórico Médico (`HistoricoMedicoService`)**:
    * Consolidação de todas as consultas, internações e procedimentos cirúrgicos do paciente em um único prontuário.
@@ -159,6 +160,7 @@ src/main/java/com/hospital/
 * `GET /quartos/disponiveis` — Listar quartos com leitos livres. Filtro opcional: `?tipo=`.
 * `GET /quartos/ocupacao` — Painel de ocupação (leitos totais, ocupados, disponíveis e taxa de ocupação, geral e por tipo).
 * `GET /quartos/{id}` — Buscar quarto por ID.
+* `GET /quartos/{id}/disponibilidade` — Verificar disponibilidade e quantidade de leitos livres do quarto.
 * `GET /quartos/{id}/internacoes` — Internações em andamento no quarto (quem ocupa os leitos).
 * `PUT /quartos/{id}` — Atualizar número, andar, capacidade e atributos do tipo.
 * `PUT /quartos/{id}/manutencao` — Colocar o quarto (vazio) em manutenção.
@@ -190,7 +192,10 @@ src/main/java/com/hospital/
 * `GET /internacoes/status/{status}` — Filtrar por situação, inclusive `CANCELADA`.
 * `GET /internacoes/{id}` — Buscar internação por ID.
 * `GET /internacoes/paciente/{pacienteId}` — Listar internações de um paciente.
-* `PUT /internacoes/{id}/alta` — Dar alta médica ao paciente liberando o leito.
+* `GET /internacoes/paciente/{pacienteId}/historico` — Consultar histórico ordenado de internações de um paciente.
+* `GET /internacoes/quarto/{quartoId}` — Consultar histórico de internações de um quarto específico.
+* `GET /internacoes/periodo` — Consultar histórico de internações por intervalo de datas (`inicio` e `fim`).
+* `PUT /internacoes/{id}/alta` — Dar alta médica ao paciente (aceita `observacoesAlta` opcional) liberando o leito e atualizando a disponibilidade do quarto.
 * `PUT /internacoes/{id}/cancelar` — Cancelar internação ativa liberando o leito.
 * `PUT /internacoes/{id}` — Atualizar observações e previsão de alta da internação.
 * `DELETE /internacoes/{id}` — Cancelar logicamente e preservar o histórico.
