@@ -1,5 +1,6 @@
 package com.hospital.entidades;
 
+import com.hospital.excecoes.RegraNegocioException;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,6 +55,57 @@ public class Internacao {
         this.dataEfetivaAlta = dataEfetivaAlta;
         this.observacoes = observacoes;
         this.status = status != null ? status : StatusInternacao.EM_ANDAMENTO;
+    }
+
+    public boolean isEmAndamento() {
+        return this.status == StatusInternacao.EM_ANDAMENTO;
+    }
+
+    public void validarDatas() {
+        if (this.dataEntrada == null) {
+            throw new RegraNegocioException("A data de entrada da internação é obrigatória.");
+        }
+        if (this.dataPrevistaAlta != null && this.dataPrevistaAlta.isBefore(this.dataEntrada.toLocalDate())) {
+            throw new RegraNegocioException("A data prevista de alta não pode ser anterior à data de entrada.");
+        }
+    }
+
+    public void registrarAlta() {
+        registrarAlta(LocalDateTime.now(), null);
+    }
+
+    public void registrarAlta(LocalDateTime dataAlta, String observacoesAlta) {
+        if (this.status == StatusInternacao.ALTA) {
+            throw new RegraNegocioException("Esta internação já recebeu alta anteriormente.");
+        }
+        if (this.status != StatusInternacao.EM_ANDAMENTO) {
+            throw new RegraNegocioException("Apenas internações em andamento podem receber alta.");
+        }
+        LocalDateTime efetiva = dataAlta != null ? dataAlta : LocalDateTime.now();
+        if (this.dataEntrada != null && efetiva.isBefore(this.dataEntrada)) {
+            throw new RegraNegocioException("A data efetiva de alta não pode ser anterior à data de entrada.");
+        }
+
+        this.status = StatusInternacao.ALTA;
+        this.dataEfetivaAlta = efetiva;
+
+        if (observacoesAlta != null && !observacoesAlta.trim().isEmpty()) {
+            if (this.observacoes == null || this.observacoes.trim().isEmpty()) {
+                this.observacoes = observacoesAlta.trim();
+            } else {
+                this.observacoes = this.observacoes + " | Alta: " + observacoesAlta.trim();
+            }
+        }
+    }
+
+    public void cancelar() {
+        if (this.status == StatusInternacao.CANCELADA) {
+            throw new RegraNegocioException("Esta internação já está cancelada.");
+        }
+        if (this.status == StatusInternacao.ALTA) {
+            throw new RegraNegocioException("Não é possível cancelar uma internação que já recebeu alta.");
+        }
+        this.status = StatusInternacao.CANCELADA;
     }
 
     public Long getId() {
