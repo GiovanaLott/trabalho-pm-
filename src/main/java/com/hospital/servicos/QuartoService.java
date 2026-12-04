@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -104,6 +105,26 @@ public class QuartoService {
     @Transactional(readOnly = true)
     public QuartoDTO buscarPorId(Long id) {
         return new QuartoDTO(buscarEntidade(id));
+    }
+
+    /** Filtra quartos utilizando um critério funcional customizável. */
+    @Transactional(readOnly = true)
+    public List<QuartoDTO> filtrarQuartos(Predicate<Quarto> criterio) {
+        Predicate<Quarto> filtro = criterio != null ? criterio : q -> true;
+        return quartoRepository.findAllByOrderByAndarAscNumeroIdentificacaoAsc().stream()
+                .filter(filtro)
+                .map(QuartoDTO::new)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean verificarDisponibilidade(Long id) {
+        return buscarEntidade(id).temVagaDisponivel();
+    }
+
+    @Transactional(readOnly = true)
+    public int consultarVagasDisponiveis(Long id) {
+        return buscarEntidade(id).getLeitosDisponiveis();
     }
 
     @Transactional
