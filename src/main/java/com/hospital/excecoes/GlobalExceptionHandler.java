@@ -57,8 +57,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request.getRequestURI(), null);
     }
 
-    /** Choque de horário e quarto lotado/indisponível: o pedido conflita com o estado atual dos dados (409). */
-    @ExceptionHandler({ChoqueHorarioException.class, QuartoIndisponivelException.class})
+    /** Choque de horário e quarto sem vagas/indisponível: o pedido conflita com o estado atual dos dados (409). */
+    @ExceptionHandler({ChoqueHorarioException.class, QuartoIndisponivelException.class, QuartoSemVagasException.class})
     public ResponseEntity<RespostaErro> handleConflitoDeNegocio(RegraNegocioException ex,
                                                                 HttpServletRequest request) {
         return resposta(HttpStatus.CONFLICT, "Conflito de regra de negócio", ex.getMessage(),
