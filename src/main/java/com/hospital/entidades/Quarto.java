@@ -1,7 +1,7 @@
 package com.hospital.entidades;
 
 import com.hospital.excecoes.QuartoIndisponivelException;
-import com.hospital.excecoes.QuartoLotadoException;
+import com.hospital.excecoes.QuartoSemVagasException;
 import com.hospital.excecoes.RegraNegocioException;
 import jakarta.persistence.*;
 import java.util.Objects;
@@ -115,12 +115,17 @@ public abstract class Quarto {
         return this.situacao == StatusQuarto.DISPONIVEL && this.ocupacaoAtual < this.capacidadeMaxima;
     }
 
-    /** Ocupa um leito. Lança {@link QuartoLotadoException} se não houver vaga. */
-    public void incrementarOcupacao() {
+    /** Valida se o quarto possui vaga disponível, lançando {@link QuartoSemVagasException} caso contrário. */
+    public void validarDisponibilidade() {
         if (!temVagaDisponivel()) {
-            throw new QuartoLotadoException("O quarto " + numeroIdentificacao
-                    + " não está disponível ou atingiu sua capacidade máxima (" + capacidadeMaxima + " leito(s)).");
+            throw new QuartoSemVagasException("O quarto " + numeroIdentificacao
+                    + " não possui vagas disponíveis ou atingiu sua capacidade máxima (" + capacidadeMaxima + " leito(s)).");
         }
+    }
+
+    /** Ocupa um leito. Lança {@link QuartoSemVagasException} se não houver vaga. */
+    public void incrementarOcupacao() {
+        validarDisponibilidade();
         this.ocupacaoAtual++;
         atualizarSituacao();
     }
