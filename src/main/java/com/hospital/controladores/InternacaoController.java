@@ -5,10 +5,12 @@ import com.hospital.dtos.InternacaoRequestDTO;
 import com.hospital.entidades.StatusInternacao;
 import com.hospital.servicos.InternacaoService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -52,8 +54,29 @@ public class InternacaoController {
         return ResponseEntity.ok(internacaoService.buscarPorPaciente(pacienteId));
     }
 
+    @GetMapping("/paciente/{pacienteId}/historico")
+    public ResponseEntity<List<InternacaoDTO>> buscarHistoricoPorPaciente(@PathVariable Long pacienteId) {
+        return ResponseEntity.ok(internacaoService.buscarHistoricoPorPaciente(pacienteId));
+    }
+
+    @GetMapping("/quarto/{quartoId}")
+    public ResponseEntity<List<InternacaoDTO>> buscarHistoricoPorQuarto(@PathVariable Long quartoId) {
+        return ResponseEntity.ok(internacaoService.buscarHistoricoPorQuarto(quartoId));
+    }
+
+    @GetMapping("/periodo")
+    public ResponseEntity<List<InternacaoDTO>> buscarHistoricoPorPeriodo(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim) {
+        return ResponseEntity.ok(internacaoService.buscarHistoricoPorPeriodo(inicio, fim));
+    }
+
     @PutMapping("/{id}/alta")
-    public ResponseEntity<InternacaoDTO> darAlta(@PathVariable Long id) {
+    public ResponseEntity<InternacaoDTO> darAlta(@PathVariable Long id,
+                                                 @RequestParam(required = false) String observacoesAlta) {
+        if (observacoesAlta != null) {
+            return ResponseEntity.ok(internacaoService.darAlta(id, observacoesAlta));
+        }
         return ResponseEntity.ok(internacaoService.darAlta(id));
     }
 
