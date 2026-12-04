@@ -3,6 +3,7 @@ package com.hospital.repositorios;
 import com.hospital.entidades.Quarto;
 import com.hospital.entidades.StatusQuarto;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -21,5 +22,8 @@ public interface QuartoRepository extends JpaRepository<Quarto, Long> {
     List<Quarto> findBySituacao(StatusQuarto situacao);
 
     List<Quarto> findAllByOrderByAndarAscNumeroIdentificacaoAsc();
+
+    @Query("SELECT q FROM Quarto q WHERE q.situacao = com.hospital.entidades.StatusQuarto.DISPONIVEL AND q.ocupacaoAtual < q.capacidadeMaxima")
+    List<Quarto> findQuartosComVagasDisponiveis();
 
 }
