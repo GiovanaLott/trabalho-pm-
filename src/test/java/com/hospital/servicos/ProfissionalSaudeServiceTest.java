@@ -277,12 +277,26 @@ class ProfissionalSaudeServiceTest {
     void atualizar_MesmaEspecialidadeComOutraGrafiaNaoAfetaConsultasPendentes() {
         when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
         when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
-        when(consultaRepository.findByProfissionalId(1L))
+        lenient().when(consultaRepository.findByProfissionalId(1L))
                 .thenReturn(List.of(consultaDeCardiologia(SituacaoConsulta.AGENDADA)));
         when(profissionalRepository.save(profissional)).thenReturn(profissional);
 
         assertDoesNotThrow(() -> profissionalService.atualizar(1L,
                 dto(CategoriaProfissional.ESPECIALISTA, " CARDIOLOGIA ", "12345")));
+    }
+
+    @Test
+    void atualizar_SemTrocarEspecialidadeNaoEBloqueadoPorConsultasAntigasDivergentes() {
+        Paciente paciente = new Paciente(7L, "Rui", "529.982.247-25", LocalDate.of(1980, 1, 1), null, null, null);
+        ConsultaEspecializada antiga = new ConsultaEspecializada(31L, paciente, profissional,
+                LocalDateTime.now().plusDays(5), "Avaliação", null, SituacaoConsulta.AGENDADA, "Neurologia");
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+        lenient().when(consultaRepository.findByProfissionalId(1L)).thenReturn(List.of(antiga));
+        when(profissionalRepository.save(profissional)).thenReturn(profissional);
+
+        assertDoesNotThrow(() -> profissionalService.atualizar(1L,
+                dto(CategoriaProfissional.ESPECIALISTA, "Cardiologia", "12345")));
     }
 
     @Test
