@@ -121,6 +121,27 @@ class AgendaServiceTest {
                 inicio.plusHours(1), 10L, null));
     }
 
+    @Test
+    void deveRejeitarConsultaNoMesmoHorarioDoProfissional() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.AGENDADA);
+        when(consultaRepository.findByProfissionalId(7L)).thenReturn(List.of(consulta));
+
+        assertThrows(ChoqueHorarioException.class,
+                () -> agendaService.validarDisponibilidade(7L, inicio,
+                        inicio.plusMinutes(30), null, null));
+    }
+
+    @Test
+    void devePermitirHorarioLivreDoProfissional() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.AGENDADA);
+        when(consultaRepository.findByProfissionalId(7L)).thenReturn(List.of(consulta));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidade(7L, inicio.plusHours(1),
+                inicio.plusHours(2), null, null));
+    }
+
     private ProcedimentoCirurgico cirurgia(LocalDateTime dataHora, int duracao, StatusCirurgia status) {
         ProcedimentoCirurgico cirurgia = new ProcedimentoCirurgico(20L, "Procedimento", paciente, profissional,
                 dataHora.toLocalDate(), dataHora.toLocalTime(), LocalTime.NOON, null, null, status);
