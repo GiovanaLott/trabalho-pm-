@@ -1,6 +1,7 @@
 package com.hospital.controladores;
 
 import com.hospital.dtos.ProfissionalSaudeDTO;
+import com.hospital.entidades.ModalidadeAtendimento;
 import com.hospital.servicos.ProfissionalSaudeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,22 @@ public class ProfissionalController {
     public ResponseEntity<List<ProfissionalSaudeDTO>> buscarPorEspecialidade(
             @PathVariable String especialidade) {
         return ResponseEntity.ok(profissionalService.buscarPorEspecialidade(especialidade));
+    }
+
+    /**
+     * Profissionais aptos a realizar uma modalidade de consulta, segundo a matriz de compatibilidade.
+     * Ex.: {@code /profissionais/aptos?modalidade=ESPECIALIZADA&especialidade=Cardiologia}.
+     */
+    @GetMapping("/aptos")
+    public ResponseEntity<List<ProfissionalSaudeDTO>> listarAptos(@RequestParam ModalidadeAtendimento modalidade,
+                                                                  @RequestParam(required = false) String especialidade) {
+        return ResponseEntity.ok(profissionalService.listarAptos(modalidade, especialidade));
+    }
+
+    /** Cirurgiões habilitados (com especialidade cirúrgica e RQE) para realizar procedimentos. */
+    @GetMapping("/aptos/cirurgia")
+    public ResponseEntity<List<ProfissionalSaudeDTO>> listarHabilitadosParaCirurgia() {
+        return ResponseEntity.ok(profissionalService.listarHabilitadosParaCirurgia());
     }
 
     @PutMapping("/{id}")

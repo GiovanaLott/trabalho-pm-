@@ -12,7 +12,9 @@ import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -103,6 +105,40 @@ public class ProfissionalSaudeService {
         }
         return profissionalRepository
                 .findEspecialistasByEspecialidadeContainingIgnoreCase(especialidade.trim()).stream()
+                .map(ProfissionalSaudeDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Profissionais aptos a realizar a modalidade informada. Para consulta especializada com
+     * especialidade, só entram os especialistas daquela especialidade com RQE cadastrado.
+     */
+    @Transactional(readOnly = true)
+    public List<ProfissionalSaudeDTO> listarAptos(ModalidadeAtendimento modalidade, String especialidade) {
+        if (modalidade == null) {
+            throw new RegraNegocioException("Informe a modalidade de atendimento.");
+        }
+        Predicate<ProfissionalSaude> apto;
+        if (modalidade == ModalidadeAtendimento.ESPECIALIZADA && especialidade != null && !especialidade.isBlank()) {
+            apto = p -> CompatibilidadeProfissional.avaliarConsultaEspecializada(p, especialidade.trim()).isEmpty();
+        } else if (modalidade == ModalidadeAtendimento.ESPECIALIZADA) {
+            apto = p -> p.podeRealizar(modalidade) && p.possuiEspecialidade() && p.possuiRqe();
+        } else {
+            apto = p -> p.podeRealizar(modalidade);
+        }
+        return filtrar(apto);
+    }
+
+    /** Cirurgiões com especialidade cirúrgica e RQE cadastrados. */
+    @Transactional(readOnly = true)
+    public List<ProfissionalSaudeDTO> listarHabilitadosParaCirurgia() {
+        return filtrar(p -> CompatibilidadeProfissional.avaliarCirurgia(p).isEmpty());
+    }
+
+    private List<ProfissionalSaudeDTO> filtrar(Predicate<ProfissionalSaude> criterio) {
+        return profissionalRepository.findAll().stream()
+                .filter(criterio)
+                .sorted(Comparator.comparing(ProfissionalSaude::getNome, String.CASE_INSENSITIVE_ORDER))
                 .map(ProfissionalSaudeDTO::new)
                 .collect(Collectors.toList());
     }
