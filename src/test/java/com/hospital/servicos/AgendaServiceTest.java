@@ -23,6 +23,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -242,6 +243,84 @@ class AgendaServiceTest {
                         inicio.plusMinutes(90), null, null));
         assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio.minusHours(3),
                 inicio.minusHours(2), null, null));
+    }
+
+    @Test
+    void deveRejeitarMesmoHorarioNaMesmaSala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadeSala(" CC-01 ", inicio, inicio.plusHours(1), null));
+    }
+
+    @Test
+    void deveRejeitarSobreposicaoParcialNaMesmaSala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadeSala("CC-01", inicio.plusMinutes(30),
+                        inicio.plusMinutes(90), null));
+    }
+
+    @Test
+    void devePermitirHorariosAdjacentesNaMesmaSala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala("CC-01", inicio.plusHours(1),
+                inicio.plusHours(2), null));
+    }
+
+    @Test
+    void devePermitirHorarioEmOutraSala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadeSala("CC-01", inicio, inicio.plusHours(1), null));
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala("CC-02", inicio,
+                inicio.plusHours(1), null));
+    }
+
+    @Test
+    void devePermitirCirurgiaSemCodigoDeSala() {
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala(null, inicio, inicio.plusHours(1), null));
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala(" ", inicio, inicio.plusHours(1), null));
+
+        verifyNoInteractions(procedimentoRepository);
+    }
+
+    @Test
+    void devePermitirHorarioDaSalaDeCirurgiaCancelada() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.CANCELADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala("CC-01", inicio,
+                inicio.plusHours(1), null));
+    }
+
+    @Test
+    void deveUsarHorarioEfetivoDaCirurgiaConcluidaNaSala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio.minusHours(3), 60, StatusCirurgia.CONCLUIDA);
+        cirurgia.setInicioEfetivo(inicio.minusHours(1));
+        cirurgia.setFimEfetivo(inicio.plusHours(1));
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadeSala("CC-01", inicio, inicio.plusHours(1), null));
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala("CC-01", inicio.minusHours(3),
+                inicio.minusHours(2), null));
+    }
+
+    @Test
+    void deveIgnorarAPropriaCirurgiaAoVerificarASala() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByCodigoSalaIgnoreCase("CC-01")).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadeSala("CC-01", inicio,
+                inicio.plusHours(1), cirurgia.getId()));
     }
 
     private ProcedimentoCirurgico cirurgia(LocalDateTime dataHora, int duracao, StatusCirurgia status) {
