@@ -42,14 +42,19 @@ public class ConsultaEspecializada extends Consulta {
                     "Uma consulta especializada deve ser realizada por um profissional especialista.");
         }
 
-        if (getProfissional() != null && getProfissional().getEspecialidade() != null) {
-            String espProfissional = getProfissional().getEspecialidade().trim();
-            if (!espProfissional.equalsIgnoreCase(this.especialidade.trim())) {
-                throw new RegraNegocioException(
-                        "O profissional selecionado (" + espProfissional +
-                        ") não possui especialidade compatível com o atendimento solicitado (" + this.especialidade + ")."
-                );
-            }
+        validarEspecialidadeProfissional();
+    }
+
+    private void validarEspecialidadeProfissional() {
+        String espProfissional = getProfissional().getEspecialidade();
+        if (espProfissional == null || espProfissional.trim().isEmpty()) {
+            throw new RegraNegocioException("O profissional selecionado não possui especialidade cadastrada.");
+        }
+        if (!espProfissional.trim().equalsIgnoreCase(this.especialidade.trim())) {
+            throw new RegraNegocioException(
+                    "O profissional selecionado (" + espProfissional.trim() +
+                    ") não possui especialidade compatível com o atendimento solicitado (" + this.especialidade + ")."
+            );
         }
     }
 
