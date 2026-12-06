@@ -66,6 +66,8 @@ public class ProcedimentoCirurgicoService {
         procedimento.validarCondicoesAtendimento();
         agendaService.validarDisponibilidade(cirurgiao.getId(), procedimento.getInicioPrevisto(),
                 procedimento.getFimPrevisto(), null, null);
+        agendaService.validarDisponibilidadePaciente(paciente.getId(), procedimento.getInicioPrevisto(),
+                procedimento.getFimPrevisto(), null, null);
 
         ProcedimentoCirurgico salvo = procedimentoRepository.save(procedimento);
         return new ProcedimentoCirurgicoDTO(salvo);
@@ -91,6 +93,8 @@ public class ProcedimentoCirurgicoService {
         LocalDateTime inicioEfetivo = LocalDateTime.now();
         LocalDateTime fimEstimado = inicioEfetivo.plusMinutes(procedimento.getDuracaoMinutos());
         agendaService.validarDisponibilidade(procedimento.getCirurgiao().getId(), inicioEfetivo,
+                fimEstimado, null, procedimento.getId());
+        agendaService.validarDisponibilidadePaciente(procedimento.getPaciente().getId(), inicioEfetivo,
                 fimEstimado, null, procedimento.getId());
         procedimento.setSituacao(StatusCirurgia.EM_ANDAMENTO);
         procedimento.setInicioEfetivo(inicioEfetivo);
