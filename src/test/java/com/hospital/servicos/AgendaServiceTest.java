@@ -6,6 +6,7 @@ import com.hospital.entidades.Paciente;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.SituacaoConsulta;
 import com.hospital.entidades.StatusCirurgia;
+import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
@@ -160,6 +161,50 @@ class AgendaServiceTest {
         assertThrows(ChoqueHorarioException.class,
                 () -> agendaService.validarDisponibilidade(7L, inicio,
                         inicio.plusMinutes(30), null, null));
+    }
+
+    @Test
+    void deveRejeitarConsultaNoMesmoHorarioDoPaciente() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.AGENDADA);
+        when(consultaRepository.findByPacienteId(1L)).thenReturn(List.of(consulta));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadePaciente(1L, inicio,
+                        inicio.plusMinutes(30), null, null));
+    }
+
+    @Test
+    void deveRejeitarSobreposicaoParcialComCirurgiaDoPaciente() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByPacienteId(1L)).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadePaciente(1L, inicio.plusMinutes(30),
+                        inicio.plusMinutes(90), null, null));
+    }
+
+    @Test
+    void devePermitirHorariosAdjacentesDoPaciente() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(procedimentoRepository.findByPacienteId(1L)).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio.minusHours(1),
+                inicio, null, null));
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio.plusHours(1),
+                inicio.plusHours(2), null, null));
+    }
+
+    @Test
+    void deveIgnorarOProprioRegistroNaAgendaDoPaciente() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.AGENDADA);
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.AGENDADA);
+        when(consultaRepository.findByPacienteId(1L)).thenReturn(List.of(consulta));
+        when(procedimentoRepository.findByPacienteId(1L)).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio,
+                inicio.plusHours(1), consulta.getId(), cirurgia.getId()));
     }
 
     private ProcedimentoCirurgico cirurgia(LocalDateTime dataHora, int duracao, StatusCirurgia status) {
