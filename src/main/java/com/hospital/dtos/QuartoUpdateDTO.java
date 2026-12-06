@@ -10,13 +10,13 @@ import jakarta.validation.constraints.Size;
  */
 public class QuartoUpdateDTO {
 
-    @Size(min = 1, max = 20, message = "O número de identificação deve ter entre 1 e 20 caracteres")
+    @Size(min = 1, max = 20, message = "O número de identificação deve ter entre 1 e 20 caracteres.")
     private String numeroIdentificacao;
 
-    @Min(value = 0, message = "O andar deve ser 0 (térreo) ou maior")
+    @Min(value = 0, message = "O andar deve ser 0 (térreo) ou maior.")
     private Integer andar;
 
-    @Min(value = 1, message = "A capacidade máxima deve ser de no mínimo 1")
+    @Min(value = 1, message = "A capacidade máxima deve ser de no mínimo 1.")
     private Integer capacidadeMaxima;
 
     private Boolean permiteAcompanhante;

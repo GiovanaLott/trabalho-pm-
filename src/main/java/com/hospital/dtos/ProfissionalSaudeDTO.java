@@ -15,24 +15,24 @@ public class ProfissionalSaudeDTO {
 
     private Long id;
 
-    @NotBlank(message = "O nome é obrigatório")
+    @NotBlank(message = "O nome é obrigatório.")
     private String nome;
 
-    @NotBlank(message = "O registro profissional é obrigatório")
+    @NotBlank(message = "O registro profissional é obrigatório.")
     private String registroProfissional;
 
-    @NotNull(message = "A categoria profissional é obrigatória")
+    @NotNull(message = "A categoria profissional é obrigatória.")
     private CategoriaProfissional categoria;
 
     private String especialidade;
 
     /** Registro de Qualificação de Especialista: obrigatório para especialistas e cirurgiões. */
-    @Pattern(regexp = "^\\s*\\d{1,10}\\s*$", message = "O RQE deve conter apenas números (até 10 dígitos)")
+    @Pattern(regexp = "^\\s*\\d{1,10}\\s*$", message = "O RQE deve conter apenas números (até 10 dígitos).")
     private String rqe;
 
     private String telefone;
 
-    @Email(message = "E-mail inválido")
+    @Email(message = "E-mail inválido.")
     private String email;
 
     /** Modalidades de consulta que o profissional pode realizar (calculado). */

@@ -8,13 +8,13 @@ import java.time.LocalDateTime;
 
 public class ConsultaRequestDTO {
 
-    @NotNull(message = "O ID do paciente é obrigatório")
+    @NotNull(message = "O ID do paciente é obrigatório.")
     private Long pacienteId;
 
-    @NotNull(message = "O ID do profissional de saúde é obrigatório")
+    @NotNull(message = "O ID do profissional de saúde é obrigatório.")
     private Long profissionalId;
 
-    @NotNull(message = "A data e hora da consulta são obrigatórias")
+    @NotNull(message = "A data e hora da consulta são obrigatórias.")
     private LocalDateTime dataHora;
 
     private String motivoConsulta;
@@ -27,7 +27,7 @@ public class ConsultaRequestDTO {
 
     private PrioridadeAtendimento prioridade;
 
-    @Positive(message = "A duração deve ser maior que zero")
+    @Positive(message = "A duração deve ser maior que zero.")
     private Integer duracaoMinutos = 30;
 
     public ConsultaRequestDTO() {

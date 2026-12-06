@@ -14,25 +14,25 @@ public class PacienteDTO {
 
     private Long id;
 
-    @NotBlank(message = "O nome é obrigatório")
-    @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres")
+    @NotBlank(message = "O nome é obrigatório.")
+    @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres.")
     private String nome;
 
-    @NotBlank(message = "O CPF é obrigatório")
+    @NotBlank(message = "O CPF é obrigatório.")
     private String cpf;
 
-    @NotNull(message = "A data de nascimento é obrigatória")
-    @Past(message = "A data de nascimento deve estar no passado")
+    @NotNull(message = "A data de nascimento é obrigatória.")
+    @Past(message = "A data de nascimento deve estar no passado.")
     private LocalDate dataNascimento;
 
-    @Pattern(regexp = "^[0-9()+\\-\\s]{8,20}$", message = "Telefone inválido (use apenas números, espaços, parênteses, + e -)")
+    @Pattern(regexp = "^[0-9()+\\-\\s]{8,20}$", message = "Telefone inválido (use apenas números, espaços, parênteses, + e -).")
     private String telefone;
 
-    @Size(max = 255, message = "O endereço deve ter no máximo 255 caracteres")
+    @Size(max = 255, message = "O endereço deve ter no máximo 255 caracteres.")
     private String endereco;
 
-    @Email(message = "E-mail inválido")
-    @Size(max = 100, message = "O e-mail deve ter no máximo 100 caracteres")
+    @Email(message = "E-mail inválido.")
+    @Size(max = 100, message = "O e-mail deve ter no máximo 100 caracteres.")
     private String email;
 
     /** Calculada a partir da data de nascimento; ignorada quando enviada pelo cliente. */
