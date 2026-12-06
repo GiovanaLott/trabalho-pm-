@@ -207,6 +207,43 @@ class AgendaServiceTest {
                 inicio.plusHours(1), consulta.getId(), cirurgia.getId()));
     }
 
+    @Test
+    void devePermitirHorarioDeAtendimentosCanceladosDoPaciente() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.CANCELADA);
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.CANCELADA);
+        when(consultaRepository.findByPacienteId(1L)).thenReturn(List.of(consulta));
+        when(procedimentoRepository.findByPacienteId(1L)).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio,
+                inicio.plusHours(1), null, null));
+    }
+
+    @Test
+    void deveManterHorarioDeConsultaConcluidaDoPacienteOcupado() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.CONCLUIDA);
+        when(consultaRepository.findByPacienteId(1L)).thenReturn(List.of(consulta));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadePaciente(1L, inicio,
+                        inicio.plusMinutes(30), null, null));
+    }
+
+    @Test
+    void deveUsarHorarioEfetivoDaCirurgiaConcluidaDoPaciente() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio.minusHours(3), 60, StatusCirurgia.CONCLUIDA);
+        cirurgia.setInicioEfetivo(inicio.minusHours(1));
+        cirurgia.setFimEfetivo(inicio.plusHours(1));
+        when(procedimentoRepository.findByPacienteId(1L)).thenReturn(List.of(cirurgia));
+
+        assertThrows(AtendimentoIndisponivelException.class,
+                () -> agendaService.validarDisponibilidadePaciente(1L, inicio.plusMinutes(30),
+                        inicio.plusMinutes(90), null, null));
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidadePaciente(1L, inicio.minusHours(3),
+                inicio.minusHours(2), null, null));
+    }
+
     private ProcedimentoCirurgico cirurgia(LocalDateTime dataHora, int duracao, StatusCirurgia status) {
         ProcedimentoCirurgico cirurgia = new ProcedimentoCirurgico(20L, "Procedimento", paciente, profissional,
                 dataHora.toLocalDate(), dataHora.toLocalTime(), LocalTime.NOON, null, null, status);
