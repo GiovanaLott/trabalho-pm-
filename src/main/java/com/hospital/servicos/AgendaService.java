@@ -4,6 +4,7 @@ import com.hospital.entidades.Consulta;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.SituacaoConsulta;
 import com.hospital.entidades.StatusCirurgia;
+import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ConsultaRepository;
@@ -51,6 +52,35 @@ public class AgendaService {
         if (conflitoConsulta || conflitoCirurgia) {
             throw new ChoqueHorarioException(
                     "O profissional de saúde já possui um atendimento no intervalo informado.");
+        }
+    }
+
+    public void validarDisponibilidadePaciente(Long pacienteId,
+                                              LocalDateTime inicio,
+                                              LocalDateTime fim,
+                                              Long consultaIgnoradaId,
+                                              Long procedimentoIgnoradoId) {
+        if (pacienteId == null || inicio == null || fim == null) {
+            throw new RegraNegocioException("Paciente, início e fim são obrigatórios para validar a agenda.");
+        }
+        if (!fim.isAfter(inicio)) {
+            throw new RegraNegocioException("O fim do atendimento deve ser posterior ao início.");
+        }
+
+        boolean conflitoConsulta = consultaRepository.findByPacienteId(pacienteId).stream()
+                .filter(consulta -> !Objects.equals(consulta.getId(), consultaIgnoradaId))
+                .filter(consulta -> consulta.getSituacao() != SituacaoConsulta.CANCELADA)
+                .anyMatch(consulta -> sobrepoe(inicio, fim, consulta.getInicioPrevisto(), consulta.getFimPrevisto()));
+
+        boolean conflitoCirurgia = procedimentoRepository.findByPacienteId(pacienteId).stream()
+                .filter(procedimento -> !Objects.equals(procedimento.getId(), procedimentoIgnoradoId))
+                .filter(procedimento -> procedimento.getSituacao() != StatusCirurgia.CANCELADA)
+                .anyMatch(procedimento -> sobrepoe(inicio, fim,
+                        inicioConsiderado(procedimento), fimConsiderado(procedimento)));
+
+        if (conflitoConsulta || conflitoCirurgia) {
+            throw new AtendimentoIndisponivelException(
+                    "O paciente já possui um atendimento no intervalo informado.");
         }
     }
 
