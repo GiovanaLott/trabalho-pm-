@@ -52,6 +52,7 @@ public abstract class Consulta extends Atendimento {
             setInicioPrevisto(dataHora);
         }
         super.validarCondicoesAtendimento();
+        CompatibilidadeProfissional.verificarModalidade(getProfissional(), getModalidade());
     }
 
     public void transitarPara(SituacaoConsulta novaSituacao) {

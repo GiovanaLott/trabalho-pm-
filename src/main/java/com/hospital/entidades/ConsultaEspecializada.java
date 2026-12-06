@@ -32,30 +32,10 @@ public class ConsultaEspecializada extends Consulta {
     @Override
     public void validarCondicoesAtendimento() {
         super.validarCondicoesAtendimento();
-
         if (this.especialidade == null || this.especialidade.trim().isEmpty()) {
             throw new RegraNegocioException("A especialidade médica é obrigatória para consultas especializadas.");
         }
-
-        if (!(getProfissional() instanceof Especialista)) {
-            throw new RegraNegocioException(
-                    "Uma consulta especializada deve ser realizada por um profissional especialista.");
-        }
-
-        validarEspecialidadeProfissional();
-    }
-
-    private void validarEspecialidadeProfissional() {
-        String espProfissional = getProfissional().getEspecialidade();
-        if (espProfissional == null || espProfissional.trim().isEmpty()) {
-            throw new RegraNegocioException("O profissional selecionado não possui especialidade cadastrada.");
-        }
-        if (!espProfissional.trim().equalsIgnoreCase(this.especialidade.trim())) {
-            throw new RegraNegocioException(
-                    "O profissional selecionado (" + espProfissional.trim() +
-                    ") não possui especialidade compatível com o atendimento solicitado (" + this.especialidade + ")."
-            );
-        }
+        CompatibilidadeProfissional.verificarConsultaEspecializada(getProfissional(), this.especialidade);
     }
 
     public String getEspecialidade() {

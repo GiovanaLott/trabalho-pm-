@@ -55,7 +55,7 @@ class ProcedimentoCirurgicoServiceTest {
     @BeforeEach
     void setUp() {
         paciente = new Paciente(1L, "Carlos Alberto", "111.222.333-44", LocalDate.of(1985, 3, 15), "3199887766", "Rua X", "carlos@email.com");
-        cirurgiao = new Cirurgiao(2L, "Dr. Roberto", "CRM99887", "Cirurgião Geral", "3198776655", "roberto@hospital.com");
+        cirurgiao = new Cirurgiao(2L, "Dr. Roberto", "CRM99887", "Cirurgião Geral", "54321", "3198776655", "roberto@hospital.com");
 
         procedimentoAgendado = new ProcedimentoCirurgico(
                 10L,
