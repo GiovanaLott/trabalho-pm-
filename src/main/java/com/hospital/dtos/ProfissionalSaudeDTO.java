@@ -1,13 +1,15 @@
 package com.hospital.dtos;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hospital.entidades.CategoriaProfissional;
-import com.hospital.entidades.Cirurgiao;
-import com.hospital.entidades.ClinicoGeral;
-import com.hospital.entidades.Especialista;
+import com.hospital.entidades.ModalidadeAtendimento;
 import com.hospital.entidades.ProfissionalSaude;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
+import java.util.List;
 
 public class ProfissionalSaudeDTO {
 
@@ -24,10 +26,22 @@ public class ProfissionalSaudeDTO {
 
     private String especialidade;
 
+    /** Registro de Qualificação de Especialista: obrigatório para especialistas e cirurgiões. */
+    @Pattern(regexp = "^\\s*\\d{1,10}\\s*$", message = "O RQE deve conter apenas números (até 10 dígitos)")
+    private String rqe;
+
     private String telefone;
 
     @Email(message = "E-mail inválido")
     private String email;
+
+    /** Modalidades de consulta que o profissional pode realizar (calculado). */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<ModalidadeAtendimento> modalidadesPermitidas;
+
+    /** Indica se o profissional está habilitado a realizar cirurgias (calculado). */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean habilitadoParaCirurgias;
 
     public ProfissionalSaudeDTO() {
     }
@@ -45,24 +59,15 @@ public class ProfissionalSaudeDTO {
             this.id = profissional.getId();
             this.nome = profissional.getNome();
             this.registroProfissional = profissional.getRegistroProfissional();
-            this.categoria = identificarCategoria(profissional);
+            this.categoria = profissional.getCategoria();
             this.especialidade = profissional.getEspecialidade();
+            this.rqe = profissional.getRqe();
             this.telefone = profissional.getTelefone();
             this.email = profissional.getEmail();
+            this.modalidadesPermitidas = List.copyOf(profissional.getModalidadesPermitidas());
+            this.habilitadoParaCirurgias = profissional.getCategoria().isRealizaCirurgias()
+                    && profissional.possuiEspecialidade() && profissional.possuiRqe();
         }
-    }
-
-    private CategoriaProfissional identificarCategoria(ProfissionalSaude profissional) {
-        if (profissional instanceof Especialista) {
-            return CategoriaProfissional.ESPECIALISTA;
-        }
-        if (profissional instanceof Cirurgiao) {
-            return CategoriaProfissional.CIRURGIAO;
-        }
-        if (profissional instanceof ClinicoGeral) {
-            return CategoriaProfissional.CLINICO_GERAL;
-        }
-        return null;
     }
 
     public Long getId() {
@@ -119,5 +124,21 @@ public class ProfissionalSaudeDTO {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getRqe() {
+        return rqe;
+    }
+
+    public void setRqe(String rqe) {
+        this.rqe = rqe;
+    }
+
+    public List<ModalidadeAtendimento> getModalidadesPermitidas() {
+        return modalidadesPermitidas;
+    }
+
+    public Boolean getHabilitadoParaCirurgias() {
+        return habilitadoParaCirurgias;
     }
 }

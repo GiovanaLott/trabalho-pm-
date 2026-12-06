@@ -38,33 +38,49 @@ public class ProfissionalSaudeService {
         if (profissionalRepository.existsByRegistroProfissional(dto.getRegistroProfissional())) {
             throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional() + ".");
         }
+        if (dto.getCategoria() == null) {
+            throw new RegraNegocioException("A categoria profissional é obrigatória.");
+        }
+        validarDadosDaCategoria(dto.getCategoria(), dto);
 
-        ProfissionalSaude profissional = criarPorCategoria(dto);
-        profissional.setNome(dto.getNome());
-        profissional.setRegistroProfissional(dto.getRegistroProfissional());
-        profissional.setEspecialidade(dto.getEspecialidade());
-        profissional.setTelefone(dto.getTelefone());
-        profissional.setEmail(dto.getEmail());
+        ProfissionalSaude profissional = switch (dto.getCategoria()) {
+            case CLINICO_GERAL -> new ClinicoGeral();
+            case ESPECIALISTA -> new Especialista();
+            case CIRURGIAO -> new Cirurgiao();
+        };
+        aplicarDados(profissional, dto);
 
         ProfissionalSaude salvo = profissionalRepository.save(profissional);
         return new ProfissionalSaudeDTO(salvo);
     }
 
-    private ProfissionalSaude criarPorCategoria(ProfissionalSaudeDTO dto) {
-        if (dto.getCategoria() == null) {
-            throw new RegraNegocioException("A categoria profissional é obrigatória.");
-        }
-
-        if (dto.getCategoria() == CategoriaProfissional.ESPECIALISTA
-                && (dto.getEspecialidade() == null || dto.getEspecialidade().isBlank())) {
+    /**
+     * Especialistas precisam de especialidade e RQE; cirurgiões, de especialidade cirúrgica e RQE.
+     * Sem esses dados o profissional não teria habilitação para os atendimentos da sua categoria.
+     */
+    private void validarDadosDaCategoria(CategoriaProfissional categoria, ProfissionalSaudeDTO dto) {
+        boolean semEspecialidade = dto.getEspecialidade() == null || dto.getEspecialidade().isBlank();
+        if (categoria == CategoriaProfissional.ESPECIALISTA && semEspecialidade) {
             throw new RegraNegocioException("A especialidade é obrigatória para profissionais especialistas.");
         }
+        if (categoria == CategoriaProfissional.CIRURGIAO && semEspecialidade) {
+            throw new RegraNegocioException("A especialidade cirúrgica é obrigatória para cirurgiões.");
+        }
+        if (categoria.isExigeRqe() && (dto.getRqe() == null || dto.getRqe().isBlank())) {
+            throw new RegraNegocioException(
+                    "O RQE (Registro de Qualificação de Especialista) é obrigatório para especialistas e cirurgiões.");
+        }
+    }
 
-        return switch (dto.getCategoria()) {
-            case CLINICO_GERAL -> new ClinicoGeral();
-            case ESPECIALISTA -> new Especialista();
-            case CIRURGIAO -> new Cirurgiao();
-        };
+    private void aplicarDados(ProfissionalSaude profissional, ProfissionalSaudeDTO dto) {
+        profissional.setNome(dto.getNome());
+        profissional.setRegistroProfissional(dto.getRegistroProfissional());
+        profissional.setEspecialidade(dto.getEspecialidade());
+        profissional.setTelefone(dto.getTelefone());
+        profissional.setEmail(dto.getEmail());
+        if (profissional instanceof ProfissionalEspecializado especializado) {
+            especializado.setRqe(dto.getRqe());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -94,23 +110,14 @@ public class ProfissionalSaudeService {
     @Transactional
     public ProfissionalSaudeDTO atualizar(Long id, ProfissionalSaudeDTO dto) {
         ProfissionalSaude profissional = buscarEntidade(id);
-        CategoriaProfissional categoriaAtual = new ProfissionalSaudeDTO(profissional).getCategoria();
-        if (dto.getCategoria() != null && dto.getCategoria() != categoriaAtual) {
+        if (dto.getCategoria() != null && dto.getCategoria() != profissional.getCategoria()) {
             throw new RegraNegocioException("A categoria profissional não pode ser alterada após o cadastro.");
         }
         if (profissionalRepository.existsByRegistroProfissionalAndIdNot(dto.getRegistroProfissional(), id)) {
             throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional() + ".");
         }
-        if (profissional instanceof Especialista
-                && (dto.getEspecialidade() == null || dto.getEspecialidade().isBlank())) {
-            throw new RegraNegocioException("A especialidade é obrigatória para profissionais especialistas.");
-        }
-
-        profissional.setNome(dto.getNome());
-        profissional.setRegistroProfissional(dto.getRegistroProfissional());
-        profissional.setEspecialidade(dto.getEspecialidade());
-        profissional.setTelefone(dto.getTelefone());
-        profissional.setEmail(dto.getEmail());
+        validarDadosDaCategoria(profissional.getCategoria(), dto);
+        aplicarDados(profissional, dto);
         return new ProfissionalSaudeDTO(profissionalRepository.save(profissional));
     }
 

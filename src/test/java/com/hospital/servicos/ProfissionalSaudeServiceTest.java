@@ -36,7 +36,7 @@ class ProfissionalSaudeServiceTest {
 
     @BeforeEach
     void setUp() {
-        profissional = new Especialista(1L, "Dra. Maria Santos", "CRM12345", "Cardiologia", "31988887777", "maria@hospital.com");
+        profissional = new Especialista(1L, "Dra. Maria Santos", "CRM12345", "Cardiologia", "12345", "31988887777", "maria@hospital.com");
         profissionalDTO = new ProfissionalSaudeDTO(profissional);
     }
 
@@ -60,6 +60,7 @@ class ProfissionalSaudeServiceTest {
         dto.setRegistroProfissional("CRM-CIR-1");
         dto.setCategoria(CategoriaProfissional.CIRURGIAO);
         dto.setEspecialidade("Cirurgia Geral");
+        dto.setRqe("54321");
 
         when(profissionalRepository.existsByRegistroProfissional("CRM-CIR-1")).thenReturn(false);
         when(profissionalRepository.save(any(ProfissionalSaude.class)))

@@ -80,7 +80,8 @@ class HospitalApiIntegrationTest {
                 "nome", "Dr. Teste " + registro,
                 "registroProfissional", registro,
                 "categoria", "ESPECIALISTA",
-                "especialidade", especialidade);
+                "especialidade", especialidade,
+                "rqe", "12345");
         return idDe(enviar("POST", "/profissionais", profissional).andExpect(status().isCreated()).andReturn());
     }
 
@@ -254,10 +255,12 @@ class HospitalApiIntegrationTest {
         long pacienteId = criarPaciente("Ana Dias", "529.982.247-25");
         long outroPacienteId = criarPaciente("Bruno Dias", "168.995.350-09");
         long cirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
-                "nome", "Dra. Elisa", "registroProfissional", "CRM-IT-CIR-1", "categoria", "CIRURGIAO"))
+                "nome", "Dra. Elisa", "registroProfissional", "CRM-IT-CIR-1", "categoria", "CIRURGIAO",
+                "especialidade", "Cirurgia Geral", "rqe", "10001"))
                 .andExpect(status().isCreated()).andReturn());
         long outroCirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
-                "nome", "Dr. Heitor", "registroProfissional", "CRM-IT-CIR-2", "categoria", "CIRURGIAO"))
+                "nome", "Dr. Heitor", "registroProfissional", "CRM-IT-CIR-2", "categoria", "CIRURGIAO",
+                "especialidade", "Cirurgia Geral", "rqe", "20001"))
                 .andExpect(status().isCreated()).andReturn());
         LocalDate data = LocalDate.now().plusDays(12);
 
