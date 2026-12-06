@@ -4,11 +4,18 @@ import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.CategoriaProfissional;
 import com.hospital.entidades.Cirurgiao;
 import com.hospital.entidades.ClinicoGeral;
+import com.hospital.entidades.ConsultaEspecializada;
 import com.hospital.entidades.Especialista;
 import com.hospital.entidades.ModalidadeAtendimento;
+import com.hospital.entidades.Paciente;
 import com.hospital.entidades.ProfissionalSaude;
+import com.hospital.entidades.SituacaoConsulta;
+import com.hospital.excecoes.ProfissionalIncompativelException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
+import com.hospital.repositorios.ConsultaRepository;
+import com.hospital.repositorios.InternacaoRepository;
+import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +24,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +38,15 @@ class ProfissionalSaudeServiceTest {
 
     @Mock
     private ProfissionalSaudeRepository profissionalRepository;
+
+    @Mock
+    private ConsultaRepository consultaRepository;
+
+    @Mock
+    private InternacaoRepository internacaoRepository;
+
+    @Mock
+    private ProcedimentoCirurgicoRepository procedimentoRepository;
 
     @InjectMocks
     private ProfissionalSaudeService profissionalService;
@@ -219,5 +237,79 @@ class ProfissionalSaudeServiceTest {
     @Test
     void listarAptos_DeveExigirAModalidade() {
         assertThrows(RegraNegocioException.class, () -> profissionalService.listarAptos(null, null));
+    }
+
+    private ConsultaEspecializada consultaDeCardiologia(SituacaoConsulta situacao) {
+        Paciente paciente = new Paciente(7L, "Rui", "529.982.247-25", LocalDate.of(1980, 1, 1), null, null, null);
+        return new ConsultaEspecializada(30L, paciente, profissional, LocalDateTime.now().plusDays(5),
+                "Avaliação", null, situacao, "Cardiologia");
+    }
+
+    @Test
+    void atualizar_NaoDeveTrocarEspecialidadeComConsultasEspecializadasPendentes() {
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+        when(consultaRepository.findByProfissionalId(1L))
+                .thenReturn(List.of(consultaDeCardiologia(SituacaoConsulta.CONFIRMADA)));
+
+        ProfissionalIncompativelException erro = assertThrows(ProfissionalIncompativelException.class,
+                () -> profissionalService.atualizar(1L, dto(CategoriaProfissional.ESPECIALISTA, "Ortopedia", "12345")));
+
+        assertTrue(erro.getMessage().contains("1 consulta(s) especializada(s) pendente(s)"));
+        verify(profissionalRepository, never()).save(any());
+    }
+
+    @Test
+    void atualizar_PermiteTrocarEspecialidadeQuandoConsultasJaForamEncerradas() {
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+        when(consultaRepository.findByProfissionalId(1L)).thenReturn(List.of(
+                consultaDeCardiologia(SituacaoConsulta.CONCLUIDA), consultaDeCardiologia(SituacaoConsulta.CANCELADA)));
+        when(profissionalRepository.save(profissional)).thenReturn(profissional);
+
+        ProfissionalSaudeDTO resultado = profissionalService.atualizar(1L,
+                dto(CategoriaProfissional.ESPECIALISTA, "Ortopedia", "12345"));
+
+        assertEquals("Ortopedia", resultado.getEspecialidade());
+    }
+
+    @Test
+    void atualizar_MesmaEspecialidadeComOutraGrafiaNaoAfetaConsultasPendentes() {
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+        lenient().when(consultaRepository.findByProfissionalId(1L))
+                .thenReturn(List.of(consultaDeCardiologia(SituacaoConsulta.AGENDADA)));
+        when(profissionalRepository.save(profissional)).thenReturn(profissional);
+
+        assertDoesNotThrow(() -> profissionalService.atualizar(1L,
+                dto(CategoriaProfissional.ESPECIALISTA, " CARDIOLOGIA ", "12345")));
+    }
+
+    @Test
+    void atualizar_SemTrocarEspecialidadeNaoEBloqueadoPorConsultasAntigasDivergentes() {
+        Paciente paciente = new Paciente(7L, "Rui", "529.982.247-25", LocalDate.of(1980, 1, 1), null, null, null);
+        ConsultaEspecializada antiga = new ConsultaEspecializada(31L, paciente, profissional,
+                LocalDateTime.now().plusDays(5), "Avaliação", null, SituacaoConsulta.AGENDADA, "Neurologia");
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+        lenient().when(consultaRepository.findByProfissionalId(1L)).thenReturn(List.of(antiga));
+        when(profissionalRepository.save(profissional)).thenReturn(profissional);
+
+        assertDoesNotThrow(() -> profissionalService.atualizar(1L,
+                dto(CategoriaProfissional.ESPECIALISTA, "Cardiologia", "12345")));
+    }
+
+    @Test
+    void dto_SinalizaHabilitacaoPendenteDeProfissionaisAntigosSemRqe() {
+        ProfissionalSaudeDTO antigo = new ProfissionalSaudeDTO(
+                new Especialista(20L, "Dr. Antigo", "CRM-20", "Neurologia", null, null));
+        ProfissionalSaudeDTO cirurgiaoSemEspecialidade = new ProfissionalSaudeDTO(
+                new Cirurgiao(21L, "Dra. Antiga", "CRM-21", null, "999", null, null));
+        ProfissionalSaudeDTO clinico = new ProfissionalSaudeDTO(new ClinicoGeral(22L, "Dr. Clínico", "CRM-22", null, null));
+
+        assertTrue(antigo.getHabilitacaoPendente());
+        assertTrue(cirurgiaoSemEspecialidade.getHabilitacaoPendente());
+        assertFalse(clinico.getHabilitacaoPendente());
+        assertFalse(profissionalDTO.getHabilitacaoPendente());
     }
 }

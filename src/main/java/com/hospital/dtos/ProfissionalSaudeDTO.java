@@ -15,24 +15,24 @@ public class ProfissionalSaudeDTO {
 
     private Long id;
 
-    @NotBlank(message = "O nome é obrigatório")
+    @NotBlank(message = "O nome é obrigatório.")
     private String nome;
 
-    @NotBlank(message = "O registro profissional é obrigatório")
+    @NotBlank(message = "O registro profissional é obrigatório.")
     private String registroProfissional;
 
-    @NotNull(message = "A categoria profissional é obrigatória")
+    @NotNull(message = "A categoria profissional é obrigatória.")
     private CategoriaProfissional categoria;
 
     private String especialidade;
 
     /** Registro de Qualificação de Especialista: obrigatório para especialistas e cirurgiões. */
-    @Pattern(regexp = "^\\s*\\d{1,10}\\s*$", message = "O RQE deve conter apenas números (até 10 dígitos)")
+    @Pattern(regexp = "^\\s*\\d{1,10}\\s*$", message = "O RQE deve conter apenas números (até 10 dígitos).")
     private String rqe;
 
     private String telefone;
 
-    @Email(message = "E-mail inválido")
+    @Email(message = "E-mail inválido.")
     private String email;
 
     /** Modalidades de consulta que o profissional pode realizar (calculado). */
@@ -42,6 +42,13 @@ public class ProfissionalSaudeDTO {
     /** Indica se o profissional está habilitado a realizar cirurgias (calculado). */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Boolean habilitadoParaCirurgias;
+
+    /**
+     * Indica especialista ou cirurgião sem especialidade ou sem RQE (ex.: cadastrado antes da Sprint 3):
+     * ele não consegue realizar consultas especializadas ou cirurgias até ter o cadastro completado.
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean habilitacaoPendente;
 
     public ProfissionalSaudeDTO() {
     }
@@ -67,6 +74,8 @@ public class ProfissionalSaudeDTO {
             this.modalidadesPermitidas = List.copyOf(profissional.getModalidadesPermitidas());
             this.habilitadoParaCirurgias = profissional.getCategoria().isRealizaCirurgias()
                     && profissional.possuiEspecialidade() && profissional.possuiRqe();
+            this.habilitacaoPendente = profissional.getCategoria().isExigeRqe()
+                    && (!profissional.possuiEspecialidade() || !profissional.possuiRqe());
         }
     }
 
@@ -140,5 +149,9 @@ public class ProfissionalSaudeDTO {
 
     public Boolean getHabilitadoParaCirurgias() {
         return habilitadoParaCirurgias;
+    }
+
+    public Boolean getHabilitacaoPendente() {
+        return habilitacaoPendente;
     }
 }

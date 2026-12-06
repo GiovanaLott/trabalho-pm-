@@ -6,13 +6,13 @@ import java.time.LocalDateTime;
 
 public class InternacaoRequestDTO {
 
-    @NotNull(message = "O ID do paciente é obrigatório")
+    @NotNull(message = "O ID do paciente é obrigatório.")
     private Long pacienteId;
 
-    @NotNull(message = "O ID do profissional responsável é obrigatório")
+    @NotNull(message = "O ID do profissional responsável é obrigatório.")
     private Long profissionalId;
 
-    @NotNull(message = "O ID do quarto é obrigatório")
+    @NotNull(message = "O ID do quarto é obrigatório.")
     private Long quartoId;
 
     private LocalDateTime dataEntrada;

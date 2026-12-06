@@ -24,16 +24,16 @@ public class QuartoDTO {
 
     private Long id;
 
-    @NotBlank(message = "O número de identificação do quarto é obrigatório")
-    @Size(max = 20, message = "O número de identificação deve ter no máximo 20 caracteres")
+    @NotBlank(message = "O número de identificação do quarto é obrigatório.")
+    @Size(max = 20, message = "O número de identificação deve ter no máximo 20 caracteres.")
     private String numeroIdentificacao;
 
-    @NotNull(message = "O andar é obrigatório")
-    @Min(value = 0, message = "O andar deve ser 0 (térreo) ou maior")
+    @NotNull(message = "O andar é obrigatório.")
+    @Min(value = 0, message = "O andar deve ser 0 (térreo) ou maior.")
     private Integer andar;
 
-    @NotNull(message = "A capacidade máxima é obrigatória")
-    @Min(value = 1, message = "A capacidade máxima deve ser de no mínimo 1")
+    @NotNull(message = "A capacidade máxima é obrigatória.")
+    @Min(value = 1, message = "A capacidade máxima deve ser de no mínimo 1.")
     private Integer capacidadeMaxima;
 
     private TipoQuarto tipo;

@@ -8,25 +8,25 @@ import java.time.LocalTime;
 
 public class ProcedimentoCirurgicoRequestDTO {
 
-    @NotBlank(message = "A descrição do procedimento é obrigatória")
+    @NotBlank(message = "A descrição do procedimento é obrigatória.")
     private String descricao;
 
-    @NotBlank(message = "O tipo do procedimento é obrigatório")
+    @NotBlank(message = "O tipo do procedimento é obrigatório.")
     private String tipo;
 
-    @Size(max = 50, message = "O código da sala deve ter até 50 caracteres")
+    @Size(max = 50, message = "O código da sala deve ter até 50 caracteres.")
     private String codigoSala;
 
-    @NotNull(message = "O ID do paciente é obrigatório")
+    @NotNull(message = "O ID do paciente é obrigatório.")
     private Long pacienteId;
 
-    @NotNull(message = "O ID do cirurgião responsável é obrigatório")
+    @NotNull(message = "O ID do cirurgião responsável é obrigatório.")
     private Long cirurgiaoId;
 
-    @NotNull(message = "A data da cirurgia é obrigatória")
+    @NotNull(message = "A data da cirurgia é obrigatória.")
     private LocalDate data;
 
-    @NotNull(message = "O horário de início previsto é obrigatório")
+    @NotNull(message = "O horário de início previsto é obrigatório.")
     private LocalTime horarioInicioPrevisto;
 
     private LocalTime horarioFimPrevisto;

@@ -121,6 +121,8 @@ src/main/java/com/hospital/
      | Cirurgião | ✅ | ❌ | ✅ | ✅ com especialidade cirúrgica e RQE |
 
    * A compatibilidade é verificada ao agendar ou atualizar consultas e ao agendar cirurgias, **antes de consultar a agenda**; um profissional incompatível ou sem habilitação gera `ProfissionalIncompativelException` (`422`).
+   * Um especialista não pode trocar de especialidade enquanto tiver consultas especializadas pendentes (agendadas, confirmadas ou em atendimento) na especialidade antiga (`422`).
+   * Especialistas e cirurgiões sem especialidade ou RQE (ex.: cadastrados antes da Sprint 3) aparecem com `habilitacaoPendente: true` na API e com aviso na tela de profissionais; o script `ajuste_banco_sprint3.sql` também os lista.
 
 3. **Quartos (`QuartoService`) — Herança e Polimorfismo**:
    * `Quarto` é abstrato; cada tipo é uma subclasse criada pela fábrica `TipoQuarto.novoQuarto()`:
