@@ -14,6 +14,8 @@ public interface ProcedimentoCirurgicoRepository extends JpaRepository<Procedime
 
     List<ProcedimentoCirurgico> findByPacienteId(Long pacienteId);
 
+    List<ProcedimentoCirurgico> findByCodigoSalaIgnoreCase(String codigoSala);
+
     @Query("SELECT p FROM ProcedimentoCirurgico p WHERE p.profissional.id = :cirurgiaoId")
     List<ProcedimentoCirurgico> findByCirurgiaoId(@Param("cirurgiaoId") Long cirurgiaoId);
 

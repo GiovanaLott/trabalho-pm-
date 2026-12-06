@@ -84,6 +84,28 @@ public class AgendaService {
         }
     }
 
+    public void validarDisponibilidadeSala(String codigoSala,
+                                           LocalDateTime inicio,
+                                           LocalDateTime fim,
+                                           Long procedimentoIgnoradoId) {
+        if (codigoSala == null || codigoSala.isBlank()) {
+            return;
+        }
+        if (inicio == null || fim == null || !fim.isAfter(inicio)) {
+            throw new RegraNegocioException("Informe um intervalo válido para verificar a sala.");
+        }
+
+        boolean conflito = procedimentoRepository.findByCodigoSalaIgnoreCase(codigoSala.trim()).stream()
+                .filter(procedimento -> !Objects.equals(procedimento.getId(), procedimentoIgnoradoId))
+                .filter(procedimento -> procedimento.getSituacao() != StatusCirurgia.CANCELADA)
+                .anyMatch(procedimento -> sobrepoe(inicio, fim,
+                        inicioConsiderado(procedimento), fimConsiderado(procedimento)));
+
+        if (conflito) {
+            throw new AtendimentoIndisponivelException("A sala cirúrgica já está ocupada no intervalo informado.");
+        }
+    }
+
     private boolean sobrepoe(LocalDateTime inicioNovo,
                              LocalDateTime fimNovo,
                              LocalDateTime inicioExistente,
