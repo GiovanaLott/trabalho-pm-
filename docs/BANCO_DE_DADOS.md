@@ -63,6 +63,7 @@ Um banco do Supabase criado antes da Sprint 3 precisa dos scripts abaixo, nesta 
 2. [`docs/sql/ajuste_banco_sprint3.sql`](sql/ajuste_banco_sprint3.sql) — sala da cirurgia e coluna `rqe` dos profissionais.
    Como o esquema é apenas validado, a aplicação não inicia sem essas colunas. Especialistas e cirurgiões
    antigos ficam sem RQE e precisam ser atualizados (`PUT /profissionais/{id}`) antes de realizar
-   consultas especializadas ou cirurgias.
+   consultas especializadas ou cirurgias; o próprio script lista quais são, e a API os marca com
+   `habilitacaoPendente: true`.
 O script é idempotente e não apaga registros. Antes de iniciar a aplicação, classifique manualmente
 todos os profissionais legados listados pelo próprio script; o código não deduz categorias clínicas.
