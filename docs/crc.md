@@ -7,23 +7,28 @@
 
 ## ProfissionalSaude (abstrata)
 
-- Responsabilidades: concentrar nome, registro, contato e qualificação comum; fornecer identidade persistente da equipe.
-- Colaborações: `ClinicoGeral`, `Especialista`, `Cirurgiao`, `Atendimento`, `Internacao`.
+- Responsabilidades: concentrar nome, registro, especialidade e contato; informar a própria categoria (polimorfismo) e se pode realizar cada modalidade; indicar se possui especialidade e RQE.
+- Colaborações: `CategoriaProfissional`, `ClinicoGeral`, `ProfissionalEspecializado`, `CompatibilidadeProfissional`, `Atendimento`, `Internacao`.
+
+## ProfissionalEspecializado (abstrata)
+
+- Responsabilidades: guardar o RQE (Registro de Qualificação de Especialista) que habilita especialistas e cirurgiões.
+- Colaborações: `ProfissionalSaude`, `Especialista`, `Cirurgiao`.
 
 ## ClinicoGeral
 
-- Responsabilidades: representar o profissional de clínica geral.
+- Responsabilidades: representar o profissional de clínica geral, que realiza consultas de rotina e emergências.
 - Colaborações: `ProfissionalSaude`, `ConsultaRotina`, `AtendimentoEmergencia`.
 
 ## Especialista
 
-- Responsabilidades: declarar uma especialidade obrigatória; atender somente consulta especializada compatível; permitir pesquisa por área.
-- Colaborações: `ProfissionalSaude`, `ConsultaEspecializada`, `ProfissionalSaudeRepository`.
+- Responsabilidades: declarar especialidade e RQE obrigatórios; realizar rotina, emergência e consulta especializada somente na própria especialidade; permitir pesquisa por área.
+- Colaborações: `ProfissionalEspecializado`, `ConsultaEspecializada`, `CompatibilidadeProfissional`, `ProfissionalSaudeRepository`.
 
 ## Cirurgiao
 
-- Responsabilidades: representar o profissional autorizado a realizar procedimentos cirúrgicos.
-- Colaborações: `ProfissionalSaude`, `ProcedimentoCirurgico`.
+- Responsabilidades: realizar procedimentos cirúrgicos quando possuir especialidade cirúrgica e RQE; também atender rotina e emergência.
+- Colaborações: `ProfissionalEspecializado`, `ProcedimentoCirurgico`, `CompatibilidadeProfissional`.
 
 ## Atendimento (abstrata, MappedSuperclass)
 
@@ -42,8 +47,8 @@
 
 ## ConsultaEspecializada
 
-- Responsabilidades: exigir especialidade e um `Especialista` de área compatível.
-- Colaborações: `Consulta`, `Especialista`.
+- Responsabilidades: exigir a especialidade requerida e delegar a verificação de habilitação do profissional (especialista da área, com RQE).
+- Colaborações: `Consulta`, `Especialista`, `CompatibilidadeProfissional`.
 
 ## AtendimentoEmergencia
 
@@ -52,8 +57,8 @@
 
 ## ProcedimentoCirurgico
 
-- Responsabilidades: registrar tipo, descrição, previsão, duração, horários efetivos, observações pré/pós, situação; exigir cirurgião; impedir conclusão antes do início.
-- Colaborações: `Atendimento`, `Cirurgiao`, `StatusCirurgia`, `AgendaService`.
+- Responsabilidades: registrar tipo, descrição, previsão, duração, horários efetivos, observações pré/pós, situação; exigir cirurgião habilitado (via `CompatibilidadeProfissional`); impedir conclusão antes do início.
+- Colaborações: `Atendimento`, `Cirurgiao`, `CompatibilidadeProfissional`, `StatusCirurgia`, `AgendaService`.
 
 ## AgendaService
 
@@ -97,8 +102,13 @@
 
 ## CategoriaProfissional
 
-- Responsabilidades: restringir o discriminador profissional a clínico geral, especialista ou cirurgião.
-- Colaborações: `ProfissionalSaude`, `ProfissionalSaudeDTO`.
+- Responsabilidades: enumerar clínico geral, especialista e cirurgião; definir a matriz de modalidades permitidas, quem realiza cirurgias e quem exige RQE.
+- Colaborações: `ProfissionalSaude`, `CompatibilidadeProfissional`, `ProfissionalSaudeService`.
+
+## CompatibilidadeProfissional
+
+- Responsabilidades: concentrar as regras de compatibilidade entre profissional e atendimento (modalidade, consulta especializada e cirurgia); informar o motivo de uma incompatibilidade e lançar `ProfissionalIncompativelException`.
+- Colaborações: `ProfissionalSaude`, `CategoriaProfissional`, `Consulta`, `ConsultaEspecializada`, `ProcedimentoCirurgico`, `ConsultaService`, `ProcedimentoCirurgicoService`, `ProfissionalSaudeService`.
 
 ## ModalidadeAtendimento
 
@@ -144,3 +154,23 @@
 
 - Responsabilidades: aplicar regras, controlar transações, converter entidades/DTOs e expor CRUD sem colocar regra de negócio nos controladores.
 - Colaborações: controladores, repositórios, DTOs e entidades correspondentes.
+
+## HospitalException (abstrata) e TipoErro
+
+- Responsabilidades: ser a base das exceções personalizadas; cada exceção informa o seu `TipoErro` (status HTTP, título e código estável do erro).
+- Colaborações: `RegraNegocioException`, `RecursoNaoEncontradoException`, `GlobalExceptionHandler`.
+
+## ProfissionalIncompativelException
+
+- Responsabilidades: sinalizar que o profissional não pode realizar o atendimento (categoria incompatível ou sem habilitação), respondendo `422`.
+- Colaborações: `RegraNegocioException`, `CompatibilidadeProfissional`.
+
+## RecursoNaoEncontradoException e TipoRecurso
+
+- Responsabilidades: sinalizar recurso inexistente (`404`) com mensagem padronizada ("Paciente não encontrado com ID: 5.").
+- Colaborações: serviços, `GlobalExceptionHandler`.
+
+## GlobalExceptionHandler
+
+- Responsabilidades: converter qualquer exceção em `RespostaErro` padronizada (status, título, código, mensagem, rota e erros por campo), sem expor detalhes internos.
+- Colaborações: `HospitalException`, `TipoErro`, `RespostaErro`, controladores.
