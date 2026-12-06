@@ -142,6 +142,26 @@ class AgendaServiceTest {
                 inicio.plusHours(2), null, null));
     }
 
+    @Test
+    void devePermitirHorarioDeCirurgiaCancelada() {
+        ProcedimentoCirurgico cirurgia = cirurgia(inicio, 60, StatusCirurgia.CANCELADA);
+        when(procedimentoRepository.findByCirurgiaoId(7L)).thenReturn(List.of(cirurgia));
+
+        assertDoesNotThrow(() -> agendaService.validarDisponibilidade(7L, inicio,
+                inicio.plusHours(1), null, null));
+    }
+
+    @Test
+    void deveManterHorarioDeConsultaConcluidaOcupado() {
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, inicio,
+                "Retorno", null, SituacaoConsulta.CONCLUIDA);
+        when(consultaRepository.findByProfissionalId(7L)).thenReturn(List.of(consulta));
+
+        assertThrows(ChoqueHorarioException.class,
+                () -> agendaService.validarDisponibilidade(7L, inicio,
+                        inicio.plusMinutes(30), null, null));
+    }
+
     private ProcedimentoCirurgico cirurgia(LocalDateTime dataHora, int duracao, StatusCirurgia status) {
         ProcedimentoCirurgico cirurgia = new ProcedimentoCirurgico(20L, "Procedimento", paciente, profissional,
                 dataHora.toLocalDate(), dataHora.toLocalTime(), LocalTime.NOON, null, null, status);
