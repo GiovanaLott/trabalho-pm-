@@ -56,6 +56,8 @@ public class ConsultaService {
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),
                 dto.getDataHora().plusMinutes(duracaoMinutos), null, null);
+        agendaService.validarDisponibilidadePaciente(paciente.getId(), dto.getDataHora(),
+                dto.getDataHora().plusMinutes(duracaoMinutos), null, null);
 
         Consulta consulta = criarInstanciaPorModalidade(modalidade, dto);
         consulta.setPaciente(paciente);
@@ -127,6 +129,8 @@ public class ConsultaService {
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
 
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),
+                dto.getDataHora().plusMinutes(duracaoMinutos), consulta.getId(), null);
+        agendaService.validarDisponibilidadePaciente(paciente.getId(), dto.getDataHora(),
                 dto.getDataHora().plusMinutes(duracaoMinutos), consulta.getId(), null);
 
         consulta.setPaciente(paciente);
