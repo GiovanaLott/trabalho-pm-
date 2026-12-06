@@ -3,6 +3,7 @@ package com.hospital.servicos;
 import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
 import com.hospital.repositorios.ConsultaRepository;
@@ -35,7 +36,7 @@ public class ProfissionalSaudeService {
     @Transactional
     public ProfissionalSaudeDTO cadastrar(ProfissionalSaudeDTO dto) {
         if (profissionalRepository.existsByRegistroProfissional(dto.getRegistroProfissional())) {
-            throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional());
+            throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional() + ".");
         }
 
         ProfissionalSaude profissional = criarPorCategoria(dto);
@@ -98,7 +99,7 @@ public class ProfissionalSaudeService {
             throw new RegraNegocioException("A categoria profissional não pode ser alterada após o cadastro.");
         }
         if (profissionalRepository.existsByRegistroProfissionalAndIdNot(dto.getRegistroProfissional(), id)) {
-            throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional());
+            throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional() + ".");
         }
         if (profissional instanceof Especialista
                 && (dto.getEspecialidade() == null || dto.getEspecialidade().isBlank())) {
@@ -127,7 +128,6 @@ public class ProfissionalSaudeService {
 
     private ProfissionalSaude buscarEntidade(Long id) {
         return profissionalRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Profissional de saúde não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, id));
     }
 }

@@ -7,6 +7,7 @@ import com.hospital.dtos.PacienteDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoDTO;
 import com.hospital.entidades.Paciente;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.InternacaoRepository;
 import com.hospital.repositorios.PacienteRepository;
@@ -38,7 +39,7 @@ public class HistoricoMedicoService {
     @Transactional(readOnly = true)
     public HistoricoMedicoDTO buscarHistoricoPorPaciente(Long pacienteId) {
         Paciente paciente = pacienteRepository.findById(pacienteId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com ID: " + pacienteId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, pacienteId));
 
         List<ConsultaDTO> consultas = consultaRepository.findByPacienteId(pacienteId).stream()
                 .map(ConsultaDTO::new)

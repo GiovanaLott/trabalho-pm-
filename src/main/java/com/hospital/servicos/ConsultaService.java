@@ -5,6 +5,7 @@ import com.hospital.dtos.ConsultaRequestDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.PacienteRepository;
@@ -48,10 +49,10 @@ public class ConsultaService {
         }
 
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com ID: " + dto.getPacienteId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 
         ProfissionalSaude profissional = profissionalRepository.findById(dto.getProfissionalId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional de saúde não encontrado com ID: " + dto.getProfissionalId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, dto.getProfissionalId()));
 
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),
@@ -121,11 +122,9 @@ public class ConsultaService {
         }
 
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Paciente não encontrado com ID: " + dto.getPacienteId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
         ProfissionalSaude profissional = profissionalRepository.findById(dto.getProfissionalId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Profissional de saúde não encontrado com ID: " + dto.getProfissionalId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, dto.getProfissionalId()));
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
 
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),
@@ -227,7 +226,7 @@ public class ConsultaService {
 
     private Consulta buscarEntidadePorId(Long id) {
         return consultaRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Consulta não encontrada com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.CONSULTA, id));
     }
 
     private void validarChoqueHorarioMedico(Long profissionalId, LocalDateTime dataHora) {

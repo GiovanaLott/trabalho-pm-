@@ -4,6 +4,7 @@ import com.hospital.dtos.PacienteDTO;
 import com.hospital.entidades.Cpf;
 import com.hospital.entidades.Paciente;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.InternacaoRepository;
@@ -49,7 +50,7 @@ public class PacienteService {
     public PacienteDTO cadastrar(PacienteDTO dto) {
         String cpf = normalizarCpf(dto.getCpf());
         if (pacienteRepository.existsByCpf(cpf)) {
-            throw new RegraNegocioException("Já existe um paciente cadastrado com o CPF: " + cpf);
+            throw new RegraNegocioException("Já existe um paciente cadastrado com o CPF: " + cpf + ".");
         }
         validarDataNascimento(dto.getDataNascimento());
 
@@ -89,7 +90,7 @@ public class PacienteService {
         String cpfNormalizado = normalizarCpf(cpf);
         return pacienteRepository.findByCpf(cpfNormalizado)
                 .map(PacienteDTO::new)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com CPF: " + cpfNormalizado));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, "CPF", cpfNormalizado));
     }
 
     @Transactional
@@ -98,7 +99,7 @@ public class PacienteService {
 
         String cpf = normalizarCpf(dto.getCpf());
         if (pacienteRepository.existsByCpfAndIdNot(cpf, id)) {
-            throw new RegraNegocioException("Já existe outro paciente cadastrado com o CPF: " + cpf);
+            throw new RegraNegocioException("Já existe outro paciente cadastrado com o CPF: " + cpf + ".");
         }
         validarDataNascimento(dto.getDataNascimento());
 
@@ -128,12 +129,12 @@ public class PacienteService {
 
     private Paciente buscarEntidade(Long id) {
         return pacienteRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, id));
     }
 
     private String normalizarCpf(String cpf) {
         if (!Cpf.isValido(cpf)) {
-            throw new RegraNegocioException("CPF inválido: " + cpf);
+            throw new RegraNegocioException("CPF inválido: " + cpf + ".");
         }
         return Cpf.formatar(cpf);
     }
