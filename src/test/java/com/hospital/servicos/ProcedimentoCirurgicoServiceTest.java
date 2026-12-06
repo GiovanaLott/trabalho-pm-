@@ -173,6 +173,20 @@ class ProcedimentoCirurgicoServiceTest {
     }
 
     @Test
+    void deveImpedirInicioDeCirurgiaQuandoSalaEstaOcupada() {
+        procedimentoAgendado.setCodigoSala("CC-01");
+        when(procedimentoRepository.findById(10L)).thenReturn(Optional.of(procedimentoAgendado));
+        doThrow(new AtendimentoIndisponivelException("Sala ocupada"))
+                .when(agendaService).validarDisponibilidadeSala(eq("CC-01"), any(), any(), eq(10L));
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> procedimentoService.iniciarCirurgia(10L));
+
+        assertEquals(StatusCirurgia.AGENDADA, procedimentoAgendado.getSituacao());
+        assertNull(procedimentoAgendado.getInicioEfetivo());
+        verify(procedimentoRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("Deve lançar exceção ao tentar iniciar cirurgia já cancelada")
     void iniciarCirurgia_DeveLancarExcecao_QuandoCirurgiaCancelada() {
         procedimentoAgendado.setSituacao(StatusCirurgia.CANCELADA);
