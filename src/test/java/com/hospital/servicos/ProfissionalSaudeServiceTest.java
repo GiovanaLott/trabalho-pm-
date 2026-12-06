@@ -284,4 +284,18 @@ class ProfissionalSaudeServiceTest {
         assertDoesNotThrow(() -> profissionalService.atualizar(1L,
                 dto(CategoriaProfissional.ESPECIALISTA, " CARDIOLOGIA ", "12345")));
     }
+
+    @Test
+    void dto_SinalizaHabilitacaoPendenteDeProfissionaisAntigosSemRqe() {
+        ProfissionalSaudeDTO antigo = new ProfissionalSaudeDTO(
+                new Especialista(20L, "Dr. Antigo", "CRM-20", "Neurologia", null, null));
+        ProfissionalSaudeDTO cirurgiaoSemEspecialidade = new ProfissionalSaudeDTO(
+                new Cirurgiao(21L, "Dra. Antiga", "CRM-21", null, "999", null, null));
+        ProfissionalSaudeDTO clinico = new ProfissionalSaudeDTO(new ClinicoGeral(22L, "Dr. Clínico", "CRM-22", null, null));
+
+        assertTrue(antigo.getHabilitacaoPendente());
+        assertTrue(cirurgiaoSemEspecialidade.getHabilitacaoPendente());
+        assertFalse(clinico.getHabilitacaoPendente());
+        assertFalse(profissionalDTO.getHabilitacaoPendente());
+    }
 }

@@ -43,6 +43,13 @@ public class ProfissionalSaudeDTO {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Boolean habilitadoParaCirurgias;
 
+    /**
+     * Indica especialista ou cirurgião sem especialidade ou sem RQE (ex.: cadastrado antes da Sprint 3):
+     * ele não consegue realizar consultas especializadas ou cirurgias até ter o cadastro completado.
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean habilitacaoPendente;
+
     public ProfissionalSaudeDTO() {
     }
 
@@ -67,6 +74,8 @@ public class ProfissionalSaudeDTO {
             this.modalidadesPermitidas = List.copyOf(profissional.getModalidadesPermitidas());
             this.habilitadoParaCirurgias = profissional.getCategoria().isRealizaCirurgias()
                     && profissional.possuiEspecialidade() && profissional.possuiRqe();
+            this.habilitacaoPendente = profissional.getCategoria().isExigeRqe()
+                    && (!profissional.possuiEspecialidade() || !profissional.possuiRqe());
         }
     }
 
@@ -140,5 +149,9 @@ public class ProfissionalSaudeDTO {
 
     public Boolean getHabilitadoParaCirurgias() {
         return habilitadoParaCirurgias;
+    }
+
+    public Boolean getHabilitacaoPendente() {
+        return habilitacaoPendente;
     }
 }
