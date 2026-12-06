@@ -5,4 +5,9 @@ public class QuartoIndisponivelException extends RegraNegocioException {
     public QuartoIndisponivelException(String message) {
         super(message);
     }
+
+    @Override
+    public TipoErro getTipoErro() {
+        return TipoErro.QUARTO_INDISPONIVEL;
+    }
 }

@@ -3,6 +3,7 @@ package com.hospital.servicos;
 import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
 import com.hospital.repositorios.ConsultaRepository;
@@ -11,7 +12,9 @@ import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -35,35 +38,51 @@ public class ProfissionalSaudeService {
     @Transactional
     public ProfissionalSaudeDTO cadastrar(ProfissionalSaudeDTO dto) {
         if (profissionalRepository.existsByRegistroProfissional(dto.getRegistroProfissional())) {
-            throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional());
+            throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional() + ".");
         }
+        if (dto.getCategoria() == null) {
+            throw new RegraNegocioException("A categoria profissional é obrigatória.");
+        }
+        validarDadosDaCategoria(dto.getCategoria(), dto);
 
-        ProfissionalSaude profissional = criarPorCategoria(dto);
-        profissional.setNome(dto.getNome());
-        profissional.setRegistroProfissional(dto.getRegistroProfissional());
-        profissional.setEspecialidade(dto.getEspecialidade());
-        profissional.setTelefone(dto.getTelefone());
-        profissional.setEmail(dto.getEmail());
+        ProfissionalSaude profissional = switch (dto.getCategoria()) {
+            case CLINICO_GERAL -> new ClinicoGeral();
+            case ESPECIALISTA -> new Especialista();
+            case CIRURGIAO -> new Cirurgiao();
+        };
+        aplicarDados(profissional, dto);
 
         ProfissionalSaude salvo = profissionalRepository.save(profissional);
         return new ProfissionalSaudeDTO(salvo);
     }
 
-    private ProfissionalSaude criarPorCategoria(ProfissionalSaudeDTO dto) {
-        if (dto.getCategoria() == null) {
-            throw new RegraNegocioException("A categoria profissional é obrigatória.");
-        }
-
-        if (dto.getCategoria() == CategoriaProfissional.ESPECIALISTA
-                && (dto.getEspecialidade() == null || dto.getEspecialidade().isBlank())) {
+    /**
+     * Especialistas precisam de especialidade e RQE; cirurgiões, de especialidade cirúrgica e RQE.
+     * Sem esses dados o profissional não teria habilitação para os atendimentos da sua categoria.
+     */
+    private void validarDadosDaCategoria(CategoriaProfissional categoria, ProfissionalSaudeDTO dto) {
+        boolean semEspecialidade = dto.getEspecialidade() == null || dto.getEspecialidade().isBlank();
+        if (categoria == CategoriaProfissional.ESPECIALISTA && semEspecialidade) {
             throw new RegraNegocioException("A especialidade é obrigatória para profissionais especialistas.");
         }
+        if (categoria == CategoriaProfissional.CIRURGIAO && semEspecialidade) {
+            throw new RegraNegocioException("A especialidade cirúrgica é obrigatória para cirurgiões.");
+        }
+        if (categoria.isExigeRqe() && (dto.getRqe() == null || dto.getRqe().isBlank())) {
+            throw new RegraNegocioException(
+                    "O RQE (Registro de Qualificação de Especialista) é obrigatório para especialistas e cirurgiões.");
+        }
+    }
 
-        return switch (dto.getCategoria()) {
-            case CLINICO_GERAL -> new ClinicoGeral();
-            case ESPECIALISTA -> new Especialista();
-            case CIRURGIAO -> new Cirurgiao();
-        };
+    private void aplicarDados(ProfissionalSaude profissional, ProfissionalSaudeDTO dto) {
+        profissional.setNome(dto.getNome());
+        profissional.setRegistroProfissional(dto.getRegistroProfissional());
+        profissional.setEspecialidade(dto.getEspecialidade());
+        profissional.setTelefone(dto.getTelefone());
+        profissional.setEmail(dto.getEmail());
+        if (profissional instanceof ProfissionalEspecializado especializado) {
+            especializado.setRqe(dto.getRqe());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -90,26 +109,51 @@ public class ProfissionalSaudeService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Profissionais aptos a realizar a modalidade informada. Para consulta especializada com
+     * especialidade, só entram os especialistas daquela especialidade com RQE cadastrado.
+     */
+    @Transactional(readOnly = true)
+    public List<ProfissionalSaudeDTO> listarAptos(ModalidadeAtendimento modalidade, String especialidade) {
+        if (modalidade == null) {
+            throw new RegraNegocioException("Informe a modalidade de atendimento.");
+        }
+        Predicate<ProfissionalSaude> apto;
+        if (modalidade == ModalidadeAtendimento.ESPECIALIZADA && especialidade != null && !especialidade.isBlank()) {
+            apto = p -> CompatibilidadeProfissional.avaliarConsultaEspecializada(p, especialidade.trim()).isEmpty();
+        } else if (modalidade == ModalidadeAtendimento.ESPECIALIZADA) {
+            apto = p -> p.podeRealizar(modalidade) && p.possuiEspecialidade() && p.possuiRqe();
+        } else {
+            apto = p -> p.podeRealizar(modalidade);
+        }
+        return filtrar(apto);
+    }
+
+    /** Cirurgiões com especialidade cirúrgica e RQE cadastrados. */
+    @Transactional(readOnly = true)
+    public List<ProfissionalSaudeDTO> listarHabilitadosParaCirurgia() {
+        return filtrar(p -> CompatibilidadeProfissional.avaliarCirurgia(p).isEmpty());
+    }
+
+    private List<ProfissionalSaudeDTO> filtrar(Predicate<ProfissionalSaude> criterio) {
+        return profissionalRepository.findAll().stream()
+                .filter(criterio)
+                .sorted(Comparator.comparing(ProfissionalSaude::getNome, String.CASE_INSENSITIVE_ORDER))
+                .map(ProfissionalSaudeDTO::new)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public ProfissionalSaudeDTO atualizar(Long id, ProfissionalSaudeDTO dto) {
         ProfissionalSaude profissional = buscarEntidade(id);
-        CategoriaProfissional categoriaAtual = new ProfissionalSaudeDTO(profissional).getCategoria();
-        if (dto.getCategoria() != null && dto.getCategoria() != categoriaAtual) {
+        if (dto.getCategoria() != null && dto.getCategoria() != profissional.getCategoria()) {
             throw new RegraNegocioException("A categoria profissional não pode ser alterada após o cadastro.");
         }
         if (profissionalRepository.existsByRegistroProfissionalAndIdNot(dto.getRegistroProfissional(), id)) {
-            throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional());
+            throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional() + ".");
         }
-        if (profissional instanceof Especialista
-                && (dto.getEspecialidade() == null || dto.getEspecialidade().isBlank())) {
-            throw new RegraNegocioException("A especialidade é obrigatória para profissionais especialistas.");
-        }
-
-        profissional.setNome(dto.getNome());
-        profissional.setRegistroProfissional(dto.getRegistroProfissional());
-        profissional.setEspecialidade(dto.getEspecialidade());
-        profissional.setTelefone(dto.getTelefone());
-        profissional.setEmail(dto.getEmail());
+        validarDadosDaCategoria(profissional.getCategoria(), dto);
+        aplicarDados(profissional, dto);
         return new ProfissionalSaudeDTO(profissionalRepository.save(profissional));
     }
 
@@ -127,7 +171,6 @@ public class ProfissionalSaudeService {
 
     private ProfissionalSaude buscarEntidade(Long id) {
         return profissionalRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Profissional de saúde não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, id));
     }
 }

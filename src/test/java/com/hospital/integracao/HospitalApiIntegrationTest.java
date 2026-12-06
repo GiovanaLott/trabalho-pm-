@@ -80,7 +80,8 @@ class HospitalApiIntegrationTest {
                 "nome", "Dr. Teste " + registro,
                 "registroProfissional", registro,
                 "categoria", "ESPECIALISTA",
-                "especialidade", especialidade);
+                "especialidade", especialidade,
+                "rqe", "12345");
         return idDe(enviar("POST", "/profissionais", profissional).andExpect(status().isCreated()).andReturn());
     }
 
@@ -254,10 +255,12 @@ class HospitalApiIntegrationTest {
         long pacienteId = criarPaciente("Ana Dias", "529.982.247-25");
         long outroPacienteId = criarPaciente("Bruno Dias", "168.995.350-09");
         long cirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
-                "nome", "Dra. Elisa", "registroProfissional", "CRM-IT-CIR-1", "categoria", "CIRURGIAO"))
+                "nome", "Dra. Elisa", "registroProfissional", "CRM-IT-CIR-1", "categoria", "CIRURGIAO",
+                "especialidade", "Cirurgia Geral", "rqe", "10001"))
                 .andExpect(status().isCreated()).andReturn());
         long outroCirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
-                "nome", "Dr. Heitor", "registroProfissional", "CRM-IT-CIR-2", "categoria", "CIRURGIAO"))
+                "nome", "Dr. Heitor", "registroProfissional", "CRM-IT-CIR-2", "categoria", "CIRURGIAO",
+                "especialidade", "Cirurgia Geral", "rqe", "20001"))
                 .andExpect(status().isCreated()).andReturn());
         LocalDate data = LocalDate.now().plusDays(12);
 
@@ -300,19 +303,96 @@ class HospitalApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Compatibilidade profissional: categoria, RQE e especialidade são verificados na API (422)")
+    void compatibilidadeProfissionalNaApi() throws Exception {
+        long pacienteId = criarPaciente("Rita Gomes", "246.813.579-28");
+
+        long clinicoId = idDe(enviar("POST", "/profissionais", Map.of(
+                "nome", "Dra. Clara", "registroProfissional", "CRM-IT-COMP-1", "categoria", "CLINICO_GERAL"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.modalidadesPermitidas.length()").value(2))
+                .andExpect(jsonPath("$.habilitadoParaCirurgias").value(false))
+                .andReturn());
+
+        enviar("POST", "/profissionais", Map.of(
+                "nome", "Dr. Sem RQE", "registroProfissional", "CRM-IT-COMP-X",
+                "categoria", "ESPECIALISTA", "especialidade", "Neurologia"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("REGRA_NEGOCIO"))
+                .andExpect(jsonPath("$.message", containsString("RQE")));
+
+        long neurologistaId = criarProfissional("CRM-IT-COMP-2", "Neurologia");
+        long cirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
+                "nome", "Dr. Otto", "registroProfissional", "CRM-IT-COMP-3", "categoria", "CIRURGIAO",
+                "especialidade", "Neurocirurgia", "rqe", "4321"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.habilitadoParaCirurgias").value(true))
+                .andReturn());
+
+        LocalDateTime horario = LocalDateTime.now().plusDays(15).withHour(15).withMinute(0).withSecond(0).withNano(0);
+        Map<String, Object> consulta = new LinkedHashMap<>();
+        consulta.put("pacienteId", pacienteId);
+        consulta.put("profissionalId", clinicoId);
+        consulta.put("dataHora", horario.toString());
+        consulta.put("motivoConsulta", "Enxaqueca crônica");
+        consulta.put("modalidade", "ESPECIALIZADA");
+        consulta.put("especialidade", "Neurologia");
+
+        enviar("POST", "/consultas", consulta)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("Profissional incompatível"))
+                .andExpect(jsonPath("$.codigo").value("PROFISSIONAL_INCOMPATIVEL"))
+                .andExpect(jsonPath("$.message", containsString("Especialista")));
+
+        consulta.put("profissionalId", neurologistaId);
+        enviar("POST", "/consultas", consulta).andExpect(status().isCreated());
+
+        Map<String, Object> cirurgia = new LinkedHashMap<>();
+        cirurgia.put("descricao", "Derivação ventricular");
+        cirurgia.put("tipo", "Neurocirurgia");
+        cirurgia.put("pacienteId", pacienteId);
+        cirurgia.put("cirurgiaoId", neurologistaId);
+        cirurgia.put("data", horario.plusDays(2).toLocalDate().toString());
+        cirurgia.put("horarioInicioPrevisto", "08:00");
+        enviar("POST", "/procedimentos", cirurgia)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("PROFISSIONAL_INCOMPATIVEL"))
+                .andExpect(jsonPath("$.message", containsString("Cirurgião")));
+
+        mockMvc.perform(get("/profissionais/aptos")
+                        .param("modalidade", "ESPECIALIZADA").param("especialidade", "neurologia"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + neurologistaId + ")]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + clinicoId + ")]").isEmpty());
+        mockMvc.perform(get("/profissionais/aptos/cirurgia"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + cirurgiaoId + ")]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + neurologistaId + ")]").isEmpty());
+    }
+
+    @Test
     @DisplayName("Erros de requisição viram respostas JSON padronizadas (sem erro 500)")
     void errosDeRequisicao() throws Exception {
         mockMvc.perform(post("/pacientes").contentType(MediaType.APPLICATION_JSON).content("{ json quebrado"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Requisição inválida"));
+                .andExpect(jsonPath("$.error").value("Requisição inválida"))
+                .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
         mockMvc.perform(get("/consultas/situacao/INEXISTENTE"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Parâmetro inválido"));
+                .andExpect(jsonPath("$.error").value("Parâmetro inválido"))
+                .andExpect(jsonPath("$.codigo").value("PARAMETRO_INVALIDO"));
         mockMvc.perform(get("/pacientes/abc")).andExpect(status().isBadRequest());
-        mockMvc.perform(delete("/consultas")).andExpect(status().isMethodNotAllowed());
+        mockMvc.perform(delete("/consultas"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.codigo").value("METODO_NAO_PERMITIDO"));
         mockMvc.perform(get("/pacientes/999999"))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("RECURSO_NAO_ENCONTRADO"))
+                .andExpect(jsonPath("$.message").value("Paciente não encontrado com ID: 999999."))
                 .andExpect(jsonPath("$.path").value("/pacientes/999999"));
+        mockMvc.perform(get("/rota-que-nao-existe"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("ROTA_NAO_ENCONTRADA"));
     }
 
     @Test

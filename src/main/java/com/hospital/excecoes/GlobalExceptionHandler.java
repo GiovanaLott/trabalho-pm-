@@ -25,19 +25,21 @@ import java.util.Map;
 
 /**
  * Tratamento global de erros da API. Toda exceção vira uma resposta JSON padronizada
- * ({@link RespostaErro}) com o código HTTP adequado, sem expor detalhes internos.
+ * ({@link RespostaErro}) com o código HTTP, o título e o código de erro definidos em
+ * {@link TipoErro}, sem expor detalhes internos.
  *
- * <p>Estende {@link ResponseEntityExceptionHandler} para cobrir também as exceções do próprio
- * Spring MVC (JSON malformado, parâmetro com tipo errado, rota inexistente, método não
- * permitido, tipo de mídia não suportado etc.), que antes caíam no erro 500 genérico.
+ * <p>As exceções personalizadas do sistema estendem {@link HospitalException} e informam o
+ * próprio {@link TipoErro}; por isso um único tratador atende todas elas, e uma exceção nova
+ * passa a ser tratada sem alterar esta classe.
  *
  * <pre>
- *  404  RecursoNaoEncontradoException, rota inexistente
- *  409  ChoqueHorarioException, QuartoIndisponivelException (lotado ou em manutenção),
- *       violação de integridade, conflito de concorrência
  *  400  RegraNegocioException, validação de campos, JSON inválido, parâmetro inválido
+ *  404  RecursoNaoEncontradoException, rota inexistente
  *  405  método HTTP não permitido
+ *  409  ChoqueHorarioException, AtendimentoIndisponivelException, QuartoIndisponivelException,
+ *       QuartoSemVagasException, violação de integridade, conflito de concorrência
  *  415  tipo de mídia não suportado
+ *  422  ProfissionalIncompativelException
  *  500  qualquer erro inesperado (detalhes apenas no log do servidor)
  * </pre>
  */
@@ -47,29 +49,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // ------------------------------------------------------------------
-    // Exceções de domínio (regras de negócio)
+    // Exceções personalizadas do sistema
     // ------------------------------------------------------------------
 
-    @ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ResponseEntity<RespostaErro> handleRecursoNaoEncontrado(RecursoNaoEncontradoException ex,
-                                                                   HttpServletRequest request) {
-        return resposta(HttpStatus.NOT_FOUND, "Recurso não encontrado", ex.getMessage(),
-                request.getRequestURI(), null);
-    }
-
-    /** Choque de horário e quarto sem vagas/indisponível: o pedido conflita com o estado atual dos dados (409). */
-    @ExceptionHandler({ChoqueHorarioException.class, QuartoIndisponivelException.class, QuartoSemVagasException.class, AtendimentoIndisponivelException.class})
-    public ResponseEntity<RespostaErro> handleConflitoDeNegocio(RegraNegocioException ex,
-                                                                HttpServletRequest request) {
-        return resposta(HttpStatus.CONFLICT, "Conflito de regra de negócio", ex.getMessage(),
-                request.getRequestURI(), null);
-    }
-
-    @ExceptionHandler(RegraNegocioException.class)
-    public ResponseEntity<RespostaErro> handleRegraNegocio(RegraNegocioException ex,
-                                                           HttpServletRequest request) {
-        return resposta(HttpStatus.BAD_REQUEST, "Violação de regra de negócio", ex.getMessage(),
-                request.getRequestURI(), null);
+    @ExceptionHandler(HospitalException.class)
+    public ResponseEntity<RespostaErro> handleExcecaoDoSistema(HospitalException ex, HttpServletRequest request) {
+        log.debug("{} em {}: {}", ex.getTipoErro(), request.getRequestURI(), ex.getMessage());
+        return resposta(ex.getTipoErro(), ex.getMessage(), request.getRequestURI(), null);
     }
 
     // ------------------------------------------------------------------
@@ -80,7 +66,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<RespostaErro> handleIntegridade(DataIntegrityViolationException ex,
                                                           HttpServletRequest request) {
         log.warn("Violação de integridade em {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
-        return resposta(HttpStatus.CONFLICT, "Violação de integridade dos dados",
+        return resposta(TipoErro.VIOLACAO_INTEGRIDADE,
                 "A operação viola uma restrição do banco de dados (por exemplo, valor único já cadastrado ou registro em uso).",
                 request.getRequestURI(), null);
     }
@@ -88,7 +74,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<RespostaErro> handleConcorrencia(OptimisticLockingFailureException ex,
                                                            HttpServletRequest request) {
-        return resposta(HttpStatus.CONFLICT, "Conflito de concorrência",
+        return resposta(TipoErro.CONFLITO_CONCORRENCIA,
                 "O registro foi alterado por outra operação ao mesmo tempo. Tente novamente.",
                 request.getRequestURI(), null);
     }
@@ -102,8 +88,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                                   HttpServletRequest request) {
         Map<String, String> erros = new LinkedHashMap<>();
         ex.getConstraintViolations().forEach(v -> erros.putIfAbsent(v.getPropertyPath().toString(), v.getMessage()));
-        return resposta(HttpStatus.BAD_REQUEST, "Erro de validação dos campos",
-                "Um ou mais parâmetros são inválidos.", request.getRequestURI(), erros);
+        return resposta(TipoErro.DADOS_INVALIDOS, "Um ou mais parâmetros são inválidos.",
+                request.getRequestURI(), erros);
     }
 
     @Override
@@ -116,9 +102,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .forEach(e -> erros.putIfAbsent(e.getField(), e.getDefaultMessage()));
         ex.getBindingResult().getGlobalErrors()
                 .forEach(e -> erros.putIfAbsent(e.getObjectName(), e.getDefaultMessage()));
-        return ResponseEntity.status(status).headers(headers).body(
-                criar(HttpStatus.BAD_REQUEST, "Erro de validação dos campos",
-                        "Um ou mais campos são inválidos.", caminho(request), erros));
+        return corpo(headers, RespostaErro.de(TipoErro.DADOS_INVALIDOS,
+                "Um ou mais campos são inválidos.", caminho(request), erros));
     }
 
     // ------------------------------------------------------------------
@@ -130,11 +115,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                                   HttpHeaders headers,
                                                                   HttpStatusCode status,
                                                                   WebRequest request) {
-        return ResponseEntity.status(status).headers(headers).body(
-                criar(HttpStatus.BAD_REQUEST, "Requisição inválida",
-                        "O corpo da requisição está ausente, malformado ou contém valor em formato inválido "
-                                + "(ex.: datas devem seguir o padrão yyyy-MM-dd ou yyyy-MM-ddTHH:mm:ss).",
-                        caminho(request), null));
+        return corpo(headers, RespostaErro.de(TipoErro.REQUISICAO_INVALIDA,
+                "O corpo da requisição está ausente, malformado ou contém valor em formato inválido "
+                        + "(ex.: datas devem seguir o padrão yyyy-MM-dd ou yyyy-MM-ddTHH:mm:ss).",
+                caminho(request), null));
     }
 
     @Override
@@ -143,10 +127,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                         HttpStatusCode status,
                                                         WebRequest request) {
         String parametro = ex.getPropertyName() != null ? ex.getPropertyName() : "informado";
-        return ResponseEntity.status(status).headers(headers).body(
-                criar(HttpStatus.BAD_REQUEST, "Parâmetro inválido",
-                        "O valor '" + ex.getValue() + "' não é válido para o parâmetro " + parametro + ".",
-                        caminho(request), null));
+        return corpo(headers, RespostaErro.de(TipoErro.PARAMETRO_INVALIDO,
+                "O valor '" + ex.getValue() + "' não é válido para o parâmetro " + parametro + ".",
+                caminho(request), null));
     }
 
     /**
@@ -167,34 +150,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.error("Erro do servidor em {}", caminho(request), ex);
         }
 
-        String erro;
-        String mensagem;
-        switch (status) {
-            case NOT_FOUND -> {
-                erro = "Recurso não encontrado";
-                mensagem = "Nenhum recurso encontrado para esta rota.";
-            }
-            case METHOD_NOT_ALLOWED -> {
-                erro = "Método não permitido";
-                mensagem = "O método HTTP utilizado não é permitido para este recurso.";
-            }
-            case UNSUPPORTED_MEDIA_TYPE -> {
-                erro = "Tipo de mídia não suportado";
-                mensagem = "Envie o corpo da requisição como application/json.";
-            }
-            case BAD_REQUEST -> {
-                erro = "Requisição inválida";
-                mensagem = "A requisição possui parâmetros ausentes ou inválidos.";
-            }
-            default -> {
-                erro = status.getReasonPhrase();
-                mensagem = status.is5xxServerError()
-                        ? "Ocorreu um erro inesperado. Tente novamente mais tarde."
-                        : "Não foi possível processar a requisição.";
-            }
-        }
-        return ResponseEntity.status(statusCode).headers(headers)
-                .body(criar(status, erro, mensagem, caminho(request), null));
+        RespostaErro resposta = switch (status) {
+            case NOT_FOUND -> RespostaErro.de(TipoErro.ROTA_NAO_ENCONTRADA,
+                    "Nenhum recurso encontrado para esta rota.", caminho(request), null);
+            case METHOD_NOT_ALLOWED -> RespostaErro.de(TipoErro.METODO_NAO_PERMITIDO,
+                    "O método HTTP utilizado não é permitido para este recurso.", caminho(request), null);
+            case UNSUPPORTED_MEDIA_TYPE -> RespostaErro.de(TipoErro.MIDIA_NAO_SUPORTADA,
+                    "Envie o corpo da requisição como application/json.", caminho(request), null);
+            case BAD_REQUEST -> RespostaErro.de(TipoErro.REQUISICAO_INVALIDA,
+                    "A requisição possui parâmetros ausentes ou inválidos.", caminho(request), null);
+            default -> new RespostaErro(LocalDateTime.now(), status.value(), status.getReasonPhrase(),
+                    status.is5xxServerError() ? TipoErro.ERRO_INTERNO.getCodigo() : TipoErro.REQUISICAO_INVALIDA.getCodigo(),
+                    status.is5xxServerError()
+                            ? "Ocorreu um erro inesperado. Tente novamente mais tarde."
+                            : "Não foi possível processar a requisição.",
+                    caminho(request), null);
+        };
+        return ResponseEntity.status(statusCode).headers(headers).body(resposta);
     }
 
     // ------------------------------------------------------------------
@@ -204,22 +176,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<RespostaErro> handleErroInesperado(Exception ex, HttpServletRequest request) {
         log.error("Erro inesperado em {}", request.getRequestURI(), ex);
-        return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor",
-                "Ocorreu um erro inesperado. Tente novamente mais tarde.", request.getRequestURI(), null);
+        return resposta(TipoErro.ERRO_INTERNO, "Ocorreu um erro inesperado. Tente novamente mais tarde.",
+                request.getRequestURI(), null);
     }
 
     // ------------------------------------------------------------------
     // Auxiliares
     // ------------------------------------------------------------------
 
-    private ResponseEntity<RespostaErro> resposta(HttpStatus status, String erro, String mensagem,
-                                                  String caminho, Map<String, String> erros) {
-        return ResponseEntity.status(status).body(criar(status, erro, mensagem, caminho, erros));
+    private ResponseEntity<RespostaErro> resposta(TipoErro tipo, String mensagem, String caminho,
+                                                  Map<String, String> erros) {
+        return ResponseEntity.status(tipo.getStatus()).body(RespostaErro.de(tipo, mensagem, caminho, erros));
     }
 
-    private RespostaErro criar(HttpStatus status, String erro, String mensagem,
-                               String caminho, Map<String, String> erros) {
-        return new RespostaErro(LocalDateTime.now(), status.value(), erro, mensagem, caminho, erros);
+    private ResponseEntity<Object> corpo(HttpHeaders headers, RespostaErro resposta) {
+        return ResponseEntity.status(resposta.status()).headers(headers).body(resposta);
     }
 
     private String caminho(WebRequest request) {

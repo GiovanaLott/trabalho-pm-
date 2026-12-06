@@ -5,6 +5,7 @@ import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.CategoriaProfissional;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.servicos.ProfissionalSaudeService;
+import com.hospital.entidades.ModalidadeAtendimento;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -150,5 +151,61 @@ class ProfissionalControllerTest {
     void deveExcluirProfissional() throws Exception {
         mockMvc.perform(delete("/profissionais/1"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("Deve listar os profissionais aptos para a modalidade e especialidade informadas")
+    void deveListarProfissionaisAptos() throws Exception {
+        ProfissionalSaudeDTO cardiologista = new ProfissionalSaudeDTO(2L, "Dr. Bruno", "CRM-2", "Cardiologia", null, null);
+        cardiologista.setCategoria(CategoriaProfissional.ESPECIALISTA);
+        cardiologista.setRqe("12345");
+        when(profissionalSaudeService.listarAptos(ModalidadeAtendimento.ESPECIALIZADA, "Cardiologia"))
+                .thenReturn(List.of(cardiologista));
+
+        mockMvc.perform(get("/profissionais/aptos")
+                        .param("modalidade", "ESPECIALIZADA")
+                        .param("especialidade", "Cardiologia"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].rqe").value("12345"));
+    }
+
+    @Test
+    @DisplayName("Deve listar os cirurgiões habilitados")
+    void deveListarCirurgioesHabilitados() throws Exception {
+        when(profissionalSaudeService.listarHabilitadosParaCirurgia()).thenReturn(List.of());
+
+        mockMvc.perform(get("/profissionais/aptos/cirurgia"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("Modalidade inexistente na busca de aptos retorna 400 com código padronizado")
+    void deveRecusarModalidadeInexistente() throws Exception {
+        mockMvc.perform(get("/profissionais/aptos").param("modalidade", "CIRURGIA_ROBOTICA"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    @DisplayName("RQE com letras é recusado na validação dos campos")
+    void deveRecusarRqeInvalido() throws Exception {
+        String json = """
+                {
+                  "nome": "Dr. Caio",
+                  "registroProfissional": "CRM-9",
+                  "categoria": "ESPECIALISTA",
+                  "especialidade": "Ortopedia",
+                  "rqe": "ABC-12"
+                }
+                """;
+
+        mockMvc.perform(post("/profissionais")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("DADOS_INVALIDOS"))
+                .andExpect(jsonPath("$.errors.rqe").exists());
     }
 }

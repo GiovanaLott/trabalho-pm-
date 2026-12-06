@@ -12,6 +12,7 @@ import com.hospital.entidades.StatusQuarto;
 import com.hospital.entidades.TipoIsolamento;
 import com.hospital.entidades.TipoQuarto;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.InternacaoRepository;
 import com.hospital.repositorios.QuartoRepository;
@@ -50,7 +51,7 @@ public class QuartoService {
     public QuartoDTO cadastrarQuarto(QuartoDTO dto) {
         String numero = dto.getNumeroIdentificacao() != null ? dto.getNumeroIdentificacao().trim() : null;
         if (numero != null && quartoRepository.existsByNumeroIdentificacao(numero)) {
-            throw new RegraNegocioException("Já existe um quarto cadastrado com a identificação: " + numero);
+            throw new RegraNegocioException("Já existe um quarto cadastrado com a identificação: " + numero + ".");
         }
 
         TipoQuarto tipo = dto.getTipo() != null ? dto.getTipo() : TipoQuarto.ENFERMARIA;
@@ -134,7 +135,7 @@ public class QuartoService {
         if (dto.getNumeroIdentificacao() != null) {
             String numero = dto.getNumeroIdentificacao().trim();
             if (quartoRepository.existsByNumeroIdentificacaoAndIdNot(numero, id)) {
-                throw new RegraNegocioException("Já existe outro quarto cadastrado com a identificação: " + numero);
+                throw new RegraNegocioException("Já existe outro quarto cadastrado com a identificação: " + numero + ".");
             }
             quarto.setNumeroIdentificacao(numero);
         }
@@ -215,7 +216,7 @@ public class QuartoService {
 
     private Quarto buscarEntidade(Long id) {
         return quartoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Quarto não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.QUARTO, id));
     }
 
     private static int somarCapacidade(List<Quarto> quartos) {

@@ -4,6 +4,7 @@ import com.hospital.dtos.InternacaoDTO;
 import com.hospital.dtos.InternacaoRequestDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.InternacaoRepository;
 import com.hospital.repositorios.PacienteRepository;
@@ -38,13 +39,13 @@ public class InternacaoService {
     @Transactional
     public InternacaoDTO realizarInternacao(InternacaoRequestDTO dto) {
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com ID: " + dto.getPacienteId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 
         ProfissionalSaude profissional = profissionalRepository.findById(dto.getProfissionalId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional de saúde não encontrado com ID: " + dto.getProfissionalId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, dto.getProfissionalId()));
 
         Quarto quarto = quartoRepository.findById(dto.getQuartoId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Quarto não encontrado com ID: " + dto.getQuartoId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.QUARTO, dto.getQuartoId()));
 
         if (internacaoRepository.existsByPacienteIdAndStatus(paciente.getId(), StatusInternacao.EM_ANDAMENTO)) {
             throw new RegraNegocioException("O paciente " + paciente.getNome() + " já possui uma internação em andamento.");
@@ -78,7 +79,7 @@ public class InternacaoService {
     @Transactional
     public InternacaoDTO darAlta(Long internacaoId, String observacoesAlta) {
         Internacao internacao = internacaoRepository.findById(internacaoId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + internacaoId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.INTERNACAO, internacaoId));
 
         internacao.registrarAlta(LocalDateTime.now(), observacoesAlta);
 
@@ -93,7 +94,7 @@ public class InternacaoService {
     @Transactional
     public InternacaoDTO cancelarInternacao(Long internacaoId) {
         Internacao internacao = internacaoRepository.findById(internacaoId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + internacaoId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.INTERNACAO, internacaoId));
 
         internacao.cancelar();
 
@@ -108,7 +109,7 @@ public class InternacaoService {
     @Transactional
     public InternacaoDTO atualizarInformacoes(Long internacaoId, com.hospital.dtos.InternacaoUpdateDTO dto) {
         Internacao internacao = internacaoRepository.findById(internacaoId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + internacaoId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.INTERNACAO, internacaoId));
 
         if (internacao.getStatus() != StatusInternacao.EM_ANDAMENTO) {
             throw new RegraNegocioException("Apenas internações em andamento podem ser atualizadas.");
@@ -153,7 +154,7 @@ public class InternacaoService {
     @Transactional(readOnly = true)
     public InternacaoDTO buscarPorId(Long id) {
         Internacao internacao = internacaoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Internação não encontrada com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.INTERNACAO, id));
         return new InternacaoDTO(internacao);
     }
 

@@ -45,7 +45,7 @@ class AtendimentoValidacaoTest {
 
     @Test
     void consultaEspecializadaDeveAceitarEspecialidadeComEspacosEMaiusculas() {
-        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", " cardiologia ", null, null);
+        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", " cardiologia ", "12345", null, null);
         ConsultaEspecializada consulta = new ConsultaEspecializada(null, paciente, profissional,
                 amanha, "Avaliação", null, SituacaoConsulta.AGENDADA, " CARDIOLOGIA ");
 

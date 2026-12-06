@@ -43,7 +43,7 @@ As alterações são feitas pelo script versionado para impedir mudanças autom�
 | Tabela | Observações |
 |---|---|
 | `pacientes` | `cpf` único, sempre gravado no formato `000.000.000-00` |
-| `profissionais_saude` | `registro_profissional` único |
+| `profissionais_saude` | Herança `SINGLE_TABLE`; a coluna `categoria` indica a subclasse (`CLINICO_GERAL`, `ESPECIALISTA`, `CIRURGIAO`). `registro_profissional` único; `rqe` (Registro de Qualificação de Especialista) preenchido para especialistas e cirurgiões |
 | `quartos` | Herança `SINGLE_TABLE`; a coluna `tipo` indica a subclasse (`ENFERMARIA`, `APARTAMENTO`, `UTI`, `ISOLAMENTO`). Colunas específicas: `permite_acompanhante` (apartamento) e `tipo_isolamento` (isolamento). `versao` é o controle de concorrência. |
 | `consultas` | Herança `SINGLE_TABLE`; a coluna `modalidade` indica a subclasse (`ROTINA`, `ESPECIALIZADA`, `EMERGENCIA`) |
 | `internacoes` | FKs para paciente, profissional e quarto |
@@ -56,7 +56,13 @@ a API responde `400` com a explicação. Para retirar um quarto de uso, ele deve
 
 ## 4. Atualizando um banco criado em versões anteriores
 
-Um banco do Supabase criado antes desta sprint precisa do script
-[`docs/sql/ajuste_banco_sprint2.sql`](sql/ajuste_banco_sprint2.sql) (executar no SQL Editor do Supabase).
+Um banco do Supabase criado antes da Sprint 3 precisa dos scripts abaixo, nesta ordem
+(executar no SQL Editor do Supabase):
+
+1. [`docs/sql/ajuste_banco_sprint2.sql`](sql/ajuste_banco_sprint2.sql)
+2. [`docs/sql/ajuste_banco_sprint3.sql`](sql/ajuste_banco_sprint3.sql) — sala da cirurgia e coluna `rqe` dos profissionais.
+   Como o esquema é apenas validado, a aplicação não inicia sem essas colunas. Especialistas e cirurgiões
+   antigos ficam sem RQE e precisam ser atualizados (`PUT /profissionais/{id}`) antes de realizar
+   consultas especializadas ou cirurgias.
 O script é idempotente e não apaga registros. Antes de iniciar a aplicação, classifique manualmente
 todos os profissionais legados listados pelo próprio script; o código não deduz categorias clínicas.

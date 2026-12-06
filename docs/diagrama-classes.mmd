@@ -11,15 +11,28 @@ class ProfissionalSaude {
   +Long id
   +String nome
   +String registroProfissional
+  +String especialidade
+  +getCategoria()* CategoriaProfissional
+  +podeRealizar(ModalidadeAtendimento) boolean
+  +possuiRqe() boolean
+}
+class ProfissionalEspecializado {
+  <<abstract>>
+  +String rqe
 }
 class ClinicoGeral
-class Especialista {
-  +String especialidade
-}
+class Especialista
 class Cirurgiao
 ProfissionalSaude <|-- ClinicoGeral
-ProfissionalSaude <|-- Especialista
-ProfissionalSaude <|-- Cirurgiao
+ProfissionalSaude <|-- ProfissionalEspecializado
+ProfissionalEspecializado <|-- Especialista
+ProfissionalEspecializado <|-- Cirurgiao
+class CompatibilidadeProfissional {
+  <<utility>>
+  +verificarModalidade(ProfissionalSaude, ModalidadeAtendimento)$
+  +verificarConsultaEspecializada(ProfissionalSaude, String)$
+  +verificarCirurgia(ProfissionalSaude)$
+}
 class Atendimento {
   <<MappedSuperclass>>
   +Long id
@@ -64,6 +77,11 @@ Quarto <|-- QuartoIsolamento
 class HistoricoMedico
 class CategoriaProfissional {
   <<enumeration>>
+  CLINICO_GERAL
+  ESPECIALISTA
+  CIRURGIAO
+  +getModalidadesPermitidas() Set
+  +isRealizaCirurgias() boolean
 }
 class ModalidadeAtendimento {
   <<enumeration>>
@@ -98,6 +116,10 @@ ProfissionalSaude "1" --> "0..*" Atendimento
 Paciente "1" --> "0..*" Internacao
 Quarto "1" --> "0..*" Internacao
 ProfissionalSaude --> CategoriaProfissional
+CompatibilidadeProfissional ..> ProfissionalSaude : verifica
+CompatibilidadeProfissional ..> CategoriaProfissional : matriz
+Consulta ..> CompatibilidadeProfissional
+ProcedimentoCirurgico ..> CompatibilidadeProfissional
 Consulta --> ModalidadeAtendimento
 Consulta --> SituacaoConsulta
 Consulta ..> StatusConsulta : compatibilidade

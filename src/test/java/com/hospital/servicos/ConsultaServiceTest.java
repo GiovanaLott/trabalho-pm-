@@ -5,6 +5,7 @@ import com.hospital.dtos.ConsultaRequestDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.ChoqueHorarioException;
+import com.hospital.excecoes.ProfissionalIncompativelException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ConsultaRepository;
@@ -52,7 +53,7 @@ class ConsultaServiceTest {
     @BeforeEach
     void setUp() {
         paciente = new Paciente(1L, "João Silva", "123.456.789-00", LocalDate.of(1990, 5, 20), "31999998888", "Rua A", "joao@email.com");
-        profissional = new Especialista(1L, "Dra. Maria", "CRM12345", "Cardiologia", "31988887777", "maria@hospital.com");
+        profissional = new Especialista(1L, "Dra. Maria", "CRM12345", "Cardiologia", "12345", "31988887777", "maria@hospital.com");
         dataHoraFutura = LocalDateTime.now().plusDays(2).withHour(14).withMinute(0);
     }
 
@@ -259,5 +260,34 @@ class ConsultaServiceTest {
 
         ConsultaDTO resultado = consultaService.registrarNaoComparecimento(10L);
         assertEquals(SituacaoConsulta.NAO_COMPARECEU, resultado.getSituacao());
+    }
+
+    @Test
+    @DisplayName("Profissional incompatível é recusado antes de consultar a agenda")
+    void agendarConsulta_DeveRecusarProfissionalIncompativelAntesDaAgenda() {
+        ProfissionalSaude clinico = new ClinicoGeral(5L, "Dr. Paulo", "CRM-5", null, null);
+        ConsultaRequestDTO dto = new ConsultaRequestDTO(1L, 5L, dataHoraFutura, "Avaliação", null,
+                ModalidadeAtendimento.ESPECIALIZADA, "Cardiologia", null);
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(5L)).thenReturn(Optional.of(clinico));
+
+        assertThrows(ProfissionalIncompativelException.class, () -> consultaService.agendarConsulta(dto));
+
+        verifyNoInteractions(agendaService);
+        verify(consultaRepository, never()).save(any(Consulta.class));
+    }
+
+    @Test
+    @DisplayName("Especialista sem RQE não é habilitado para consulta especializada")
+    void agendarConsultaEspecializada_DeveExigirRqe() {
+        ProfissionalSaude semRqe = new Especialista(6L, "Dra. Lia", "CRM-6", "Cardiologia", null, null);
+        ConsultaRequestDTO dto = new ConsultaRequestDTO(1L, 6L, dataHoraFutura, "Avaliação", null,
+                ModalidadeAtendimento.ESPECIALIZADA, "Cardiologia", null);
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(6L)).thenReturn(Optional.of(semRqe));
+
+        ProfissionalIncompativelException erro = assertThrows(ProfissionalIncompativelException.class,
+                () -> consultaService.agendarConsulta(dto));
+        assertTrue(erro.getMessage().contains("RQE"));
     }
 }

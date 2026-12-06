@@ -2,6 +2,7 @@ package com.hospital.entidades;
 
 import jakarta.persistence.*;
 import java.util.Objects;
+import java.util.Set;
 
 @Entity
 @Table(name = "profissionais_saude")
@@ -38,6 +39,41 @@ public abstract class ProfissionalSaude {
         this.especialidade = especialidade;
         this.telefone = telefone;
         this.email = email;
+    }
+
+    // ------------------------------------------------------------------
+    // Categoria e habilitação
+    // ------------------------------------------------------------------
+
+    /** Categoria do profissional, definida por cada subclasse. */
+    public abstract CategoriaProfissional getCategoria();
+
+    /** Modalidades de consulta que o profissional pode realizar, de acordo com a sua categoria. */
+    public Set<ModalidadeAtendimento> getModalidadesPermitidas() {
+        return getCategoria().getModalidadesPermitidas();
+    }
+
+    public boolean podeRealizar(ModalidadeAtendimento modalidade) {
+        return getCategoria().podeRealizar(modalidade);
+    }
+
+    /** RQE (Registro de Qualificação de Especialista). Só especialistas e cirurgiões possuem. */
+    public String getRqe() {
+        return null;
+    }
+
+    public boolean possuiRqe() {
+        return getRqe() != null && !getRqe().isBlank();
+    }
+
+    public boolean possuiEspecialidade() {
+        return especialidade != null && !especialidade.isBlank();
+    }
+
+    /** Compara a especialidade do profissional com a informada, ignorando espaços e maiúsculas. */
+    public boolean atuaNaEspecialidade(String especialidadeRequerida) {
+        return possuiEspecialidade() && especialidadeRequerida != null
+                && especialidade.trim().equalsIgnoreCase(especialidadeRequerida.trim());
     }
 
     public Long getId() {

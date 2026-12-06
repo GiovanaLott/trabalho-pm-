@@ -3,7 +3,9 @@ package com.hospital.servicos;
 import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.CategoriaProfissional;
 import com.hospital.entidades.Cirurgiao;
+import com.hospital.entidades.ClinicoGeral;
 import com.hospital.entidades.Especialista;
+import com.hospital.entidades.ModalidadeAtendimento;
 import com.hospital.entidades.ProfissionalSaude;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
@@ -36,7 +38,7 @@ class ProfissionalSaudeServiceTest {
 
     @BeforeEach
     void setUp() {
-        profissional = new Especialista(1L, "Dra. Maria Santos", "CRM12345", "Cardiologia", "31988887777", "maria@hospital.com");
+        profissional = new Especialista(1L, "Dra. Maria Santos", "CRM12345", "Cardiologia", "12345", "31988887777", "maria@hospital.com");
         profissionalDTO = new ProfissionalSaudeDTO(profissional);
     }
 
@@ -60,6 +62,7 @@ class ProfissionalSaudeServiceTest {
         dto.setRegistroProfissional("CRM-CIR-1");
         dto.setCategoria(CategoriaProfissional.CIRURGIAO);
         dto.setEspecialidade("Cirurgia Geral");
+        dto.setRqe("54321");
 
         when(profissionalRepository.existsByRegistroProfissional("CRM-CIR-1")).thenReturn(false);
         when(profissionalRepository.save(any(ProfissionalSaude.class)))
@@ -123,5 +126,98 @@ class ProfissionalSaudeServiceTest {
         when(profissionalRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNaoEncontradoException.class, () -> profissionalService.buscarPorId(99L));
+    }
+
+    private ProfissionalSaudeDTO dto(CategoriaProfissional categoria, String especialidade, String rqe) {
+        ProfissionalSaudeDTO dto = new ProfissionalSaudeDTO();
+        dto.setNome("Dr. Teste");
+        dto.setRegistroProfissional("CRM-T-1");
+        dto.setCategoria(categoria);
+        dto.setEspecialidade(especialidade);
+        dto.setRqe(rqe);
+        return dto;
+    }
+
+    @Test
+    void cadastrar_DeveExigirRqeDeEspecialistasECirurgioes() {
+        when(profissionalRepository.existsByRegistroProfissional("CRM-T-1")).thenReturn(false);
+
+        RegraNegocioException especialista = assertThrows(RegraNegocioException.class,
+                () -> profissionalService.cadastrar(dto(CategoriaProfissional.ESPECIALISTA, "Cardiologia", null)));
+        RegraNegocioException cirurgiao = assertThrows(RegraNegocioException.class,
+                () -> profissionalService.cadastrar(dto(CategoriaProfissional.CIRURGIAO, "Ortopedia", " ")));
+
+        assertTrue(especialista.getMessage().contains("RQE"));
+        assertTrue(cirurgiao.getMessage().contains("RQE"));
+        verify(profissionalRepository, never()).save(any());
+    }
+
+    @Test
+    void cadastrar_DeveExigirEspecialidadeCirurgicaDoCirurgiao() {
+        when(profissionalRepository.existsByRegistroProfissional("CRM-T-1")).thenReturn(false);
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                () -> profissionalService.cadastrar(dto(CategoriaProfissional.CIRURGIAO, null, "123")));
+
+        assertTrue(erro.getMessage().contains("especialidade cirúrgica"));
+    }
+
+    @Test
+    void cadastrar_ClinicoGeralNaoPrecisaDeRqe() {
+        when(profissionalRepository.existsByRegistroProfissional("CRM-T-1")).thenReturn(false);
+        when(profissionalRepository.save(any(ProfissionalSaude.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProfissionalSaudeDTO resultado = profissionalService.cadastrar(dto(CategoriaProfissional.CLINICO_GERAL, null, null));
+
+        assertEquals(CategoriaProfissional.CLINICO_GERAL, resultado.getCategoria());
+        assertNull(resultado.getRqe());
+        assertFalse(resultado.getHabilitadoParaCirurgias());
+        assertEquals(List.of(ModalidadeAtendimento.ROTINA, ModalidadeAtendimento.EMERGENCIA),
+                resultado.getModalidadesPermitidas());
+    }
+
+    @Test
+    void cadastrar_CirurgiaoHabilitadoExpoeAHabilitacao() {
+        when(profissionalRepository.existsByRegistroProfissional("CRM-T-1")).thenReturn(false);
+        when(profissionalRepository.save(any(ProfissionalSaude.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProfissionalSaudeDTO resultado = profissionalService.cadastrar(dto(CategoriaProfissional.CIRURGIAO, "Ortopedia", " 987 "));
+
+        assertEquals("987", resultado.getRqe());
+        assertTrue(resultado.getHabilitadoParaCirurgias());
+    }
+
+    @Test
+    void atualizar_DeveManterAExigenciaDeRqe() {
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.existsByRegistroProfissionalAndIdNot("CRM-T-1", 1L)).thenReturn(false);
+
+        assertThrows(RegraNegocioException.class, () -> profissionalService.atualizar(1L,
+                dto(CategoriaProfissional.ESPECIALISTA, "Cardiologia", null)));
+        verify(profissionalRepository, never()).save(any());
+    }
+
+    @Test
+    void listarAptos_DeveFiltrarPelaMatrizDeCompatibilidade() {
+        ProfissionalSaude clinico = new ClinicoGeral(10L, "Dra. Ana", "CRM-10", null, null);
+        ProfissionalSaude ortopedista = new Especialista(11L, "Dr. Caio", "CRM-11", "Ortopedia", "111", null, null);
+        ProfissionalSaude semRqe = new Especialista(12L, "Dr. Davi", "CRM-12", "Cardiologia", null, null);
+        ProfissionalSaude cirurgiao = new Cirurgiao(13L, "Dra. Bia", "CRM-13", "Cirurgia Geral", "222", null, null);
+        when(profissionalRepository.findAll()).thenReturn(List.of(clinico, profissional, ortopedista, semRqe, cirurgiao));
+
+        assertEquals(5, profissionalService.listarAptos(ModalidadeAtendimento.ROTINA, null).size());
+        assertEquals(List.of("Dra. Maria Santos"), profissionalService
+                .listarAptos(ModalidadeAtendimento.ESPECIALIZADA, "cardiologia").stream()
+                .map(ProfissionalSaudeDTO::getNome).toList());
+        assertEquals(List.of("Dr. Caio", "Dra. Maria Santos"), profissionalService
+                .listarAptos(ModalidadeAtendimento.ESPECIALIZADA, null).stream()
+                .map(ProfissionalSaudeDTO::getNome).toList());
+        assertEquals(List.of("Dra. Bia"), profissionalService.listarHabilitadosParaCirurgia().stream()
+                .map(ProfissionalSaudeDTO::getNome).toList());
+    }
+
+    @Test
+    void listarAptos_DeveExigirAModalidade() {
+        assertThrows(RegraNegocioException.class, () -> profissionalService.listarAptos(null, null));
     }
 }

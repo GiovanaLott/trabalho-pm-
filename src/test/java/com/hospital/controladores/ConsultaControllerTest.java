@@ -12,6 +12,7 @@ import com.hospital.entidades.StatusConsulta;
 import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.servicos.ConsultaService;
+import com.hospital.excecoes.ProfissionalIncompativelException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -264,5 +265,24 @@ class ConsultaControllerTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].modalidade").value("EMERGENCIA"))
                 .andExpect(jsonPath("$[0].aguardandoAvaliacao").value(true));
+    }
+
+    @Test
+    @DisplayName("Profissional incompatível com a modalidade retorna 422 com código padronizado")
+    void deveRetornar422QuandoProfissionalIncompativel() throws Exception {
+        ConsultaRequestDTO request = new ConsultaRequestDTO(1L, 2L, LocalDateTime.now().plusDays(3), "Avaliação", null,
+                ModalidadeAtendimento.ESPECIALIZADA, "Cardiologia", null);
+        when(consultaService.agendarConsulta(any(ConsultaRequestDTO.class)))
+                .thenThrow(new ProfissionalIncompativelException(
+                        "Consulta especializada exige um profissional da categoria Especialista."));
+
+        mockMvc.perform(post("/consultas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("Profissional incompatível"))
+                .andExpect(jsonPath("$.codigo").value("PROFISSIONAL_INCOMPATIVEL"))
+                .andExpect(jsonPath("$.message").value("Consulta especializada exige um profissional da categoria Especialista."))
+                .andExpect(jsonPath("$.path").value("/consultas"));
     }
 }

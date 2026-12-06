@@ -3,12 +3,14 @@ package com.hospital.servicos;
 import com.hospital.dtos.ConclusaoCirurgiaDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoRequestDTO;
-import com.hospital.entidades.Paciente;
 import com.hospital.entidades.Cirurgiao;
+import com.hospital.entidades.Especialista;
+import com.hospital.entidades.Paciente;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.ProfissionalSaude;
 import com.hospital.entidades.StatusCirurgia;
 import com.hospital.excecoes.AtendimentoIndisponivelException;
+import com.hospital.excecoes.ProfissionalIncompativelException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.PacienteRepository;
@@ -55,7 +57,7 @@ class ProcedimentoCirurgicoServiceTest {
     @BeforeEach
     void setUp() {
         paciente = new Paciente(1L, "Carlos Alberto", "111.222.333-44", LocalDate.of(1985, 3, 15), "3199887766", "Rua X", "carlos@email.com");
-        cirurgiao = new Cirurgiao(2L, "Dr. Roberto", "CRM99887", "Cirurgião Geral", "3198776655", "roberto@hospital.com");
+        cirurgiao = new Cirurgiao(2L, "Dr. Roberto", "CRM99887", "Cirurgião Geral", "54321", "3198776655", "roberto@hospital.com");
 
         procedimentoAgendado = new ProcedimentoCirurgico(
                 10L,
@@ -290,5 +292,36 @@ class ProcedimentoCirurgicoServiceTest {
         RegraNegocioException ex = assertThrows(RegraNegocioException.class, () -> procedimentoService.cancelarCirurgia(10L));
         assertTrue(ex.getMessage().contains("Esta cirurgia já está cancelada"));
         verify(procedimentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Especialista não pode ser responsável por cirurgia e é recusado antes da agenda")
+    void agendar_DeveRecusarProfissionalSemHabilitacaoCirurgica() {
+        ProfissionalSaude especialista = new Especialista(3L, "Dra. Lia", "CRM-3", "Cardiologia", "123", null, null);
+        ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(
+                "Angioplastia", 1L, 3L, LocalDate.now().plusDays(3), LocalTime.of(8, 0), null);
+        request.setTipo("Cirurgia cardíaca");
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(3L)).thenReturn(Optional.of(especialista));
+
+        assertThrows(ProfissionalIncompativelException.class, () -> procedimentoService.agendar(request));
+
+        verifyNoInteractions(agendaService);
+        verify(procedimentoRepository, never()).save(any(ProcedimentoCirurgico.class));
+    }
+
+    @Test
+    @DisplayName("Cirurgião sem RQE não está habilitado para operar")
+    void agendar_DeveExigirRqeDoCirurgiao() {
+        ProfissionalSaude semRqe = new Cirurgiao(4L, "Dr. Rui", "CRM-4", "Ortopedia", null, null);
+        ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(
+                "Artroscopia", 1L, 4L, LocalDate.now().plusDays(3), LocalTime.of(8, 0), null);
+        request.setTipo("Ortopedia");
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(4L)).thenReturn(Optional.of(semRqe));
+
+        ProfissionalIncompativelException erro = assertThrows(ProfissionalIncompativelException.class,
+                () -> procedimentoService.agendar(request));
+        assertTrue(erro.getMessage().contains("RQE"));
     }
 }

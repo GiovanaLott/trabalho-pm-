@@ -100,10 +100,7 @@ public class ProcedimentoCirurgico extends Atendimento {
         if (tipo == null || tipo.isBlank()) {
             throw new RegraNegocioException("O tipo do procedimento cirúrgico é obrigatório.");
         }
-        if (!(getProfissional() instanceof Cirurgiao)) {
-            throw new RegraNegocioException(
-                    "O profissional responsável pelo procedimento deve pertencer à categoria cirurgião.");
-        }
+        CompatibilidadeProfissional.verificarCirurgia(getProfissional());
     }
 
     public ProfissionalSaude getCirurgiao() {

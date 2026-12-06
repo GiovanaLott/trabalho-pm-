@@ -1,4 +1,4 @@
-# Diagrama de classes — Sprints 1 e 2
+# Diagrama de classes — Sprints 1 a 3
 
 O modelo usa herança `SINGLE_TABLE` para profissionais e consultas. `Atendimento` é uma `@MappedSuperclass`, portanto consultas e cirurgias continuam em tabelas separadas.
 
@@ -20,13 +20,27 @@ class ProfissionalSaude {
   +String nome
   +String registroProfissional
   +String especialidade
+  +getCategoria()* CategoriaProfissional
+  +podeRealizar(ModalidadeAtendimento) boolean
+  +possuiRqe() boolean
+}
+class ProfissionalEspecializado {
+  <<abstract>>
+  +String rqe
 }
 class ClinicoGeral
 class Especialista
 class Cirurgiao
 ProfissionalSaude <|-- ClinicoGeral
-ProfissionalSaude <|-- Especialista
-ProfissionalSaude <|-- Cirurgiao
+ProfissionalSaude <|-- ProfissionalEspecializado
+ProfissionalEspecializado <|-- Especialista
+ProfissionalEspecializado <|-- Cirurgiao
+class CompatibilidadeProfissional {
+  <<utility>>
+  +verificarModalidade(ProfissionalSaude, ModalidadeAtendimento)$
+  +verificarConsultaEspecializada(ProfissionalSaude, String)$
+  +verificarCirurgia(ProfissionalSaude)$
+}
 
 class Atendimento {
   <<MappedSuperclass>>
@@ -90,6 +104,11 @@ class HistoricoMedico {
 }
 class CategoriaProfissional {
   <<enumeration>>
+  CLINICO_GERAL
+  ESPECIALISTA
+  CIRURGIAO
+  +getModalidadesPermitidas() Set
+  +isRealizaCirurgias() boolean
 }
 class ModalidadeAtendimento {
   <<enumeration>>
@@ -130,6 +149,10 @@ HistoricoMedico o-- Consulta
 HistoricoMedico o-- Internacao
 HistoricoMedico o-- ProcedimentoCirurgico
 ProfissionalSaude --> CategoriaProfissional
+CompatibilidadeProfissional ..> ProfissionalSaude : verifica
+CompatibilidadeProfissional ..> CategoriaProfissional : matriz
+Consulta ..> CompatibilidadeProfissional
+ProcedimentoCirurgico ..> CompatibilidadeProfissional
 Consulta --> ModalidadeAtendimento
 Consulta --> SituacaoConsulta
 Consulta ..> StatusConsulta : compatibilidade
@@ -152,3 +175,56 @@ QuartoIsolamento --> TipoIsolamento
 | Quartos | `SINGLE_TABLE`, discriminador `tipo` | `quartos` |
 
 `AgendaService` é o colaborador de domínio que impede sobreposição de intervalos entre consultas e cirurgias do mesmo profissional.
+
+`CompatibilidadeProfissional` concentra as regras de compatibilidade entre profissional e atendimento: a matriz de modalidades fica em `CategoriaProfissional` e a habilitação (especialidade + RQE) em `ProfissionalEspecializado`. Uma incompatibilidade gera `ProfissionalIncompativelException`.
+
+## Exceções
+
+```mermaid
+classDiagram
+direction LR
+class RuntimeException
+class HospitalException {
+  <<abstract>>
+  +getTipoErro()* TipoErro
+}
+class TipoErro {
+  <<enumeration>>
+  +HttpStatus status
+  +String titulo
+  +getCodigo() String
+}
+class RegraNegocioException
+class RecursoNaoEncontradoException
+class ProfissionalIncompativelException
+class ChoqueHorarioException
+class AtendimentoIndisponivelException
+class QuartoIndisponivelException
+class QuartoLotadoException
+class QuartoSemVagasException
+class TipoRecurso {
+  <<enumeration>>
+}
+class GlobalExceptionHandler {
+  +handleExcecaoDoSistema(HospitalException) RespostaErro
+}
+class RespostaErro {
+  <<record>>
+  timestamp, status, error, codigo, message, path, errors
+}
+RuntimeException <|-- HospitalException
+HospitalException <|-- RegraNegocioException
+HospitalException <|-- RecursoNaoEncontradoException
+RegraNegocioException <|-- ProfissionalIncompativelException
+RegraNegocioException <|-- ChoqueHorarioException
+RegraNegocioException <|-- AtendimentoIndisponivelException
+RegraNegocioException <|-- QuartoIndisponivelException
+QuartoIndisponivelException <|-- QuartoLotadoException
+QuartoLotadoException <|-- QuartoSemVagasException
+HospitalException --> TipoErro
+RecursoNaoEncontradoException ..> TipoRecurso
+GlobalExceptionHandler ..> HospitalException : trata
+GlobalExceptionHandler ..> RespostaErro : gera
+```
+
+Cada exceção informa o seu `TipoErro` (status HTTP, título e código); o `GlobalExceptionHandler` trata todas com um único método e devolve sempre um `RespostaErro`.

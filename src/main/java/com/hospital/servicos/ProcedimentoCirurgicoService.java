@@ -4,11 +4,12 @@ import com.hospital.dtos.ConclusaoCirurgiaDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoRequestDTO;
 import com.hospital.entidades.Paciente;
-import com.hospital.entidades.Cirurgiao;
+import com.hospital.entidades.CompatibilidadeProfissional;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.ProfissionalSaude;
 import com.hospital.entidades.StatusCirurgia;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
+import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.PacienteRepository;
 import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
@@ -43,15 +44,12 @@ public class ProcedimentoCirurgicoService {
     @Transactional
     public ProcedimentoCirurgicoDTO agendar(ProcedimentoCirurgicoRequestDTO dto) {
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Paciente não encontrado com ID: " + dto.getPacienteId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 
         ProfissionalSaude cirurgiao = profissionalRepository.findById(dto.getCirurgiaoId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Cirurgião não encontrado com ID: " + dto.getCirurgiaoId()));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.CIRURGIAO, dto.getCirurgiaoId()));
 
-        if (!(cirurgiao instanceof Cirurgiao)) {
-            throw new RegraNegocioException(
-                    "O profissional informado deve pertencer à categoria cirurgião.");
-        }
+        CompatibilidadeProfissional.verificarCirurgia(cirurgiao);
 
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico();
         procedimento.setDescricao(dto.getDescricao());
@@ -79,7 +77,7 @@ public class ProcedimentoCirurgicoService {
     @Transactional
     public ProcedimentoCirurgicoDTO iniciarCirurgia(Long id) {
         ProcedimentoCirurgico procedimento = procedimentoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Procedimento cirúrgico não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROCEDIMENTO, id));
 
         if (procedimento.getSituacao() == StatusCirurgia.CANCELADA) {
             throw new RegraNegocioException("Não é possível iniciar uma cirurgia cancelada.");
@@ -110,7 +108,7 @@ public class ProcedimentoCirurgicoService {
     @Transactional
     public ProcedimentoCirurgicoDTO concluirCirurgia(Long id, ConclusaoCirurgiaDTO dto) {
         ProcedimentoCirurgico procedimento = procedimentoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Procedimento cirúrgico não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROCEDIMENTO, id));
 
         if (procedimento.getSituacao() == StatusCirurgia.AGENDADA) {
             throw new RegraNegocioException("Uma cirurgia não pode ser concluída se ainda não tiver sido iniciada.");
@@ -147,7 +145,7 @@ public class ProcedimentoCirurgicoService {
     @Transactional
     public ProcedimentoCirurgicoDTO cancelarCirurgia(Long id) {
         ProcedimentoCirurgico procedimento = procedimentoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Procedimento cirúrgico não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROCEDIMENTO, id));
 
         if (procedimento.getSituacao() == StatusCirurgia.CONCLUIDA) {
             throw new RegraNegocioException("Não é possível cancelar uma cirurgia que já foi concluída.");
@@ -172,7 +170,7 @@ public class ProcedimentoCirurgicoService {
     @Transactional(readOnly = true)
     public ProcedimentoCirurgicoDTO buscarPorId(Long id) {
         ProcedimentoCirurgico procedimento = procedimentoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Procedimento cirúrgico não encontrado com ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROCEDIMENTO, id));
         return new ProcedimentoCirurgicoDTO(procedimento);
     }
 
