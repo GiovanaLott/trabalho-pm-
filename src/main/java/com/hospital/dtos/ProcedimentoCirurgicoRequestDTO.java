@@ -2,6 +2,7 @@ package com.hospital.dtos;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -12,6 +13,9 @@ public class ProcedimentoCirurgicoRequestDTO {
 
     @NotBlank(message = "O tipo do procedimento é obrigatório")
     private String tipo;
+
+    @Size(max = 50, message = "O código da sala deve ter até 50 caracteres")
+    private String codigoSala;
 
     @NotNull(message = "O ID do paciente é obrigatório")
     private Long pacienteId;
@@ -49,6 +53,14 @@ public class ProcedimentoCirurgicoRequestDTO {
 
     public void setDescricao(String descricao) {
         this.descricao = descricao;
+    }
+
+    public String getCodigoSala() {
+        return codigoSala;
+    }
+
+    public void setCodigoSala(String codigoSala) {
+        this.codigoSala = codigoSala;
     }
 
     public String getTipo() {

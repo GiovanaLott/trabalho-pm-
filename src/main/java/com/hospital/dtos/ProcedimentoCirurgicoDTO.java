@@ -12,6 +12,7 @@ public class ProcedimentoCirurgicoDTO {
     private Long id;
     private String descricao;
     private String tipo;
+    private String codigoSala;
     private PacienteDTO paciente;
     private ProfissionalSaudeDTO cirurgiao;
     private LocalDate data;
@@ -49,6 +50,7 @@ public class ProcedimentoCirurgicoDTO {
             this.id = procedimento.getId();
             this.descricao = procedimento.getDescricao();
             this.tipo = procedimento.getTipo();
+            this.codigoSala = procedimento.getCodigoSala();
             this.paciente = procedimento.getPaciente() != null ? new PacienteDTO(procedimento.getPaciente()) : null;
             this.cirurgiao = procedimento.getCirurgiao() != null ? new ProfissionalSaudeDTO(procedimento.getCirurgiao()) : null;
             this.data = procedimento.getData();
@@ -78,6 +80,14 @@ public class ProcedimentoCirurgicoDTO {
 
     public void setDescricao(String descricao) {
         this.descricao = descricao;
+    }
+
+    public String getCodigoSala() {
+        return codigoSala;
+    }
+
+    public void setCodigoSala(String codigoSala) {
+        this.codigoSala = codigoSala;
     }
 
     public String getTipo() {

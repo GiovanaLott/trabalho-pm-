@@ -56,6 +56,7 @@ public class ProcedimentoCirurgicoService {
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico();
         procedimento.setDescricao(dto.getDescricao());
         procedimento.setTipo(dto.getTipo());
+        procedimento.setCodigoSala(dto.getCodigoSala());
         procedimento.setPaciente(paciente);
         procedimento.setCirurgiao(cirurgiao);
         procedimento.setData(dto.getData());
