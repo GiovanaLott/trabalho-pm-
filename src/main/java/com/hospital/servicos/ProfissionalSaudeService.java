@@ -4,6 +4,7 @@ import com.hospital.dtos.ProfissionalSaudeDTO;
 import com.hospital.entidades.*;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.TipoRecurso;
+import com.hospital.excecoes.ProfissionalIncompativelException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
 import com.hospital.repositorios.ConsultaRepository;
@@ -13,12 +14,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
 public class ProfissionalSaudeService {
+
+    private static final Set<SituacaoConsulta> SITUACOES_PENDENTES = EnumSet.of(
+            SituacaoConsulta.AGENDADA, SituacaoConsulta.CONFIRMADA, SituacaoConsulta.EM_ATENDIMENTO);
 
     private final ProfissionalSaudeRepository profissionalRepository;
     private final ConsultaRepository consultaRepository;
@@ -153,8 +159,36 @@ public class ProfissionalSaudeService {
             throw new RegraNegocioException("Já existe outro profissional com o registro: " + dto.getRegistroProfissional() + ".");
         }
         validarDadosDaCategoria(profissional.getCategoria(), dto);
+        validarConsultasPendentesAoTrocarEspecialidade(profissional, dto.getEspecialidade());
         aplicarDados(profissional, dto);
         return new ProfissionalSaudeDTO(profissionalRepository.save(profissional));
+    }
+
+    /**
+     * Um especialista não pode mudar de especialidade enquanto tiver consultas especializadas pendentes
+     * (agendadas, confirmadas ou em atendimento) que ficariam incompatíveis com a nova especialidade.
+     */
+    private void validarConsultasPendentesAoTrocarEspecialidade(ProfissionalSaude profissional,
+                                                                 String novaEspecialidade) {
+        if (!profissional.podeRealizar(ModalidadeAtendimento.ESPECIALIZADA)) {
+            return;
+        }
+        long incompativeis = consultaRepository.findByProfissionalId(profissional.getId()).stream()
+                .filter(consulta -> SITUACOES_PENDENTES.contains(consulta.getSituacao()))
+                .filter(ConsultaEspecializada.class::isInstance)
+                .map(ConsultaEspecializada.class::cast)
+                .filter(consulta -> !mesmaEspecialidade(consulta.getEspecialidade(), novaEspecialidade))
+                .count();
+        if (incompativeis > 0) {
+            throw new ProfissionalIncompativelException("A especialidade de " + profissional.getNome()
+                    + " não pode ser alterada para " + novaEspecialidade + ": há " + incompativeis
+                    + " consulta(s) especializada(s) pendente(s) que ficariam incompatíveis."
+                    + " Cancele ou reagende essas consultas antes.");
+        }
+    }
+
+    private static boolean mesmaEspecialidade(String a, String b) {
+        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 
     @Transactional
