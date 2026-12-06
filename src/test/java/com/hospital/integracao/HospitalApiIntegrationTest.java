@@ -250,6 +250,56 @@ class HospitalApiIntegrationTest {
     }
 
     @Test
+    void agendaCirurgicaDeveVerificarPacienteESalaEPreservarPedidoSemSala() throws Exception {
+        long pacienteId = criarPaciente("Ana Dias", "529.982.247-25");
+        long outroPacienteId = criarPaciente("Bruno Dias", "168.995.350-09");
+        long cirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
+                "nome", "Dra. Elisa", "registroProfissional", "CRM-IT-CIR-1", "categoria", "CIRURGIAO"))
+                .andExpect(status().isCreated()).andReturn());
+        long outroCirurgiaoId = idDe(enviar("POST", "/profissionais", Map.of(
+                "nome", "Dr. Heitor", "registroProfissional", "CRM-IT-CIR-2", "categoria", "CIRURGIAO"))
+                .andExpect(status().isCreated()).andReturn());
+        LocalDate data = LocalDate.now().plusDays(12);
+
+        Map<String, Object> cirurgia = new LinkedHashMap<>();
+        cirurgia.put("descricao", "Apendicectomia");
+        cirurgia.put("tipo", "Cirurgia geral");
+        cirurgia.put("pacienteId", pacienteId);
+        cirurgia.put("cirurgiaoId", cirurgiaoId);
+        cirurgia.put("data", data.toString());
+        cirurgia.put("horarioInicioPrevisto", "10:00");
+        cirurgia.put("horarioFimPrevisto", "11:00");
+        cirurgia.put("codigoSala", " CC-01 ");
+
+        long cirurgiaId = idDe(enviar("POST", "/procedimentos", cirurgia)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigoSala").value("CC-01"))
+                .andReturn());
+        mockMvc.perform(get("/procedimentos/{id}", cirurgiaId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigoSala").value("CC-01"));
+
+        enviar("POST", "/consultas", Map.of(
+                "pacienteId", pacienteId, "profissionalId", outroCirurgiaoId,
+                "dataHora", data.atTime(10, 30).toString(),
+                "motivoConsulta", "Retorno", "modalidade", "ROTINA"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("paciente")));
+
+        cirurgia.put("pacienteId", outroPacienteId);
+        cirurgia.put("cirurgiaoId", outroCirurgiaoId);
+        cirurgia.put("codigoSala", "cc-01");
+        enviar("POST", "/procedimentos", cirurgia)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("sala")));
+
+        cirurgia.remove("codigoSala");
+        enviar("POST", "/procedimentos", cirurgia)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigoSala").doesNotExist());
+    }
+
+    @Test
     @DisplayName("Erros de requisição viram respostas JSON padronizadas (sem erro 500)")
     void errosDeRequisicao() throws Exception {
         mockMvc.perform(post("/pacientes").contentType(MediaType.APPLICATION_JSON).content("{ json quebrado"))
