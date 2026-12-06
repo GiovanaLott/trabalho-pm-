@@ -3,6 +3,7 @@ package com.hospital.servicos;
 import com.hospital.dtos.ConsultaDTO;
 import com.hospital.dtos.ConsultaRequestDTO;
 import com.hospital.entidades.*;
+import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
@@ -86,6 +87,40 @@ class ConsultaServiceTest {
                 .when(agendaService).validarDisponibilidade(eq(1L), any(), any(), isNull(), isNull());
 
         assertThrows(ChoqueHorarioException.class, () -> consultaService.agendarConsulta(dto));
+        verify(consultaRepository, never()).save(any(Consulta.class));
+    }
+
+    @Test
+    void deveImpedirAgendamentoDeConsultaQuandoPacienteEstaOcupado() {
+        ConsultaRequestDTO dto = new ConsultaRequestDTO(1L, 1L, dataHoraFutura, "Rotina", null);
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        doThrow(new AtendimentoIndisponivelException("Paciente indisponível"))
+                .when(agendaService).validarDisponibilidadePaciente(1L, dataHoraFutura,
+                        dataHoraFutura.plusMinutes(30), null, null);
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> consultaService.agendarConsulta(dto));
+
+        verify(consultaRepository, never()).save(any(Consulta.class));
+    }
+
+    @Test
+    void deveImpedirAtualizacaoDeConsultaQuandoPacienteEstaOcupado() {
+        LocalDateTime horarioOriginal = dataHoraFutura.minusHours(1);
+        ConsultaRotina consulta = new ConsultaRotina(10L, paciente, profissional, horarioOriginal,
+                "Rotina", null, SituacaoConsulta.AGENDADA);
+        ConsultaRequestDTO dto = new ConsultaRequestDTO(1L, 1L, dataHoraFutura, "Rotina", null);
+        dto.setModalidade(ModalidadeAtendimento.ROTINA);
+        when(consultaRepository.findById(10L)).thenReturn(Optional.of(consulta));
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        doThrow(new AtendimentoIndisponivelException("Paciente indisponível"))
+                .when(agendaService).validarDisponibilidadePaciente(1L, dataHoraFutura,
+                        dataHoraFutura.plusMinutes(30), 10L, null);
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> consultaService.atualizarConsulta(10L, dto));
+
+        assertEquals(horarioOriginal, consulta.getDataHora());
         verify(consultaRepository, never()).save(any(Consulta.class));
     }
 

@@ -8,6 +8,7 @@ import com.hospital.entidades.Cirurgiao;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.ProfissionalSaude;
 import com.hospital.entidades.StatusCirurgia;
+import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.PacienteRepository;
@@ -92,6 +93,39 @@ class ProcedimentoCirurgicoServiceTest {
         assertEquals(StatusCirurgia.AGENDADA, resultado.getSituacao());
         assertEquals("Cirurgia geral", resultado.getTipo());
         verify(procedimentoRepository, times(1)).save(any(ProcedimentoCirurgico.class));
+    }
+
+    @Test
+    void deveImpedirAgendamentoDeCirurgiaQuandoPacienteEstaOcupado() {
+        LocalDate data = LocalDate.now().plusDays(3);
+        LocalTime inicio = LocalTime.of(8, 0);
+        LocalTime fim = LocalTime.of(10, 0);
+        ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(
+                "Apendicectomia", 1L, 2L, data, inicio, "Jejum");
+        request.setTipo("Cirurgia geral");
+        request.setHorarioFimPrevisto(fim);
+        when(pacienteRepository.findById(1L)).thenReturn(Optional.of(paciente));
+        when(profissionalRepository.findById(2L)).thenReturn(Optional.of(cirurgiao));
+        doThrow(new AtendimentoIndisponivelException("Paciente indisponível"))
+                .when(agendaService).validarDisponibilidadePaciente(1L, data.atTime(inicio),
+                        data.atTime(fim), null, null);
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> procedimentoService.agendar(request));
+
+        verify(procedimentoRepository, never()).save(any());
+    }
+
+    @Test
+    void deveImpedirInicioDeCirurgiaQuandoPacienteEstaOcupado() {
+        when(procedimentoRepository.findById(10L)).thenReturn(Optional.of(procedimentoAgendado));
+        doThrow(new AtendimentoIndisponivelException("Paciente indisponível"))
+                .when(agendaService).validarDisponibilidadePaciente(eq(1L), any(), any(), isNull(), eq(10L));
+
+        assertThrows(AtendimentoIndisponivelException.class, () -> procedimentoService.iniciarCirurgia(10L));
+
+        assertEquals(StatusCirurgia.AGENDADA, procedimentoAgendado.getSituacao());
+        assertNull(procedimentoAgendado.getInicioEfetivo());
+        verify(procedimentoRepository, never()).save(any());
     }
 
     @Test
