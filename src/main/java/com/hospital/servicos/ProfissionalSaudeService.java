@@ -170,7 +170,8 @@ public class ProfissionalSaudeService {
      */
     private void validarConsultasPendentesAoTrocarEspecialidade(ProfissionalSaude profissional,
                                                                  String novaEspecialidade) {
-        if (!profissional.podeRealizar(ModalidadeAtendimento.ESPECIALIZADA)) {
+        if (!profissional.podeRealizar(ModalidadeAtendimento.ESPECIALIZADA)
+                || mesmaEspecialidade(profissional.getEspecialidade(), novaEspecialidade)) {
             return;
         }
         long incompativeis = consultaRepository.findByProfissionalId(profissional.getId()).stream()
