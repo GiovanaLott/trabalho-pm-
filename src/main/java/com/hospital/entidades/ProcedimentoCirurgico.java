@@ -18,6 +18,9 @@ public class ProcedimentoCirurgico extends Atendimento {
     @Column(name = "tipo_procedimento", length = 100)
     private String tipo;
 
+    @Column(name = "codigo_sala", length = 50)
+    private String codigoSala;
+
     @Column(name = "data_cirurgia", nullable = false)
     private LocalDate data;
 
@@ -78,6 +81,14 @@ public class ProcedimentoCirurgico extends Atendimento {
 
     public void setTipo(String tipo) {
         this.tipo = tipo;
+    }
+
+    public String getCodigoSala() {
+        return codigoSala;
+    }
+
+    public void setCodigoSala(String codigoSala) {
+        this.codigoSala = codigoSala == null || codigoSala.isBlank() ? null : codigoSala.trim();
     }
 
     @Override
