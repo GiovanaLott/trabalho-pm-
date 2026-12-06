@@ -74,15 +74,30 @@ src/main/java/com/hospital/
 * Objetos que isolam a camada de dados da camada de apresentação, evitando acoplamento excessivo.
 
 ### 6. Tratamento de Exceções (`excecoes`)
-* Centralizado com `@RestControllerAdvice` (`GlobalExceptionHandler`), que estende `ResponseEntityExceptionHandler` e devolve sempre o mesmo JSON (`RespostaErro`: `timestamp`, `status`, `error`, `message`, `path` e, em erros de validação, `errors` por campo).
+* Todas as exceções personalizadas estendem `HospitalException` e informam o seu `TipoErro` (código HTTP, título e código estável). O `GlobalExceptionHandler` (`@RestControllerAdvice`) trata todas com **um único método**, então uma exceção nova passa a ser tratada sem alterar o handler.
+* Toda resposta de erro tem o mesmo JSON (`RespostaErro`): `timestamp`, `status`, `error` (título), `codigo` (identificador estável para o front-end), `message`, `path` e, em erros de validação, `errors` por campo.
 
-  | Código | Situação |
-  |---|---|
-  | `400` | Regra de negócio violada, campos inválidos, JSON malformado, parâmetro com valor inválido |
-  | `404` | Recurso ou rota inexistente |
-  | `405` | Método HTTP não permitido |
-  | `409` | Choque de horário, quarto lotado ou em manutenção, violação de integridade, conflito de concorrência |
-  | `500` | Erro inesperado (detalhes apenas no log do servidor) |
+  ```json
+  { "status": 422, "error": "Profissional incompatível", "codigo": "PROFISSIONAL_INCOMPATIVEL",
+    "message": "Consulta especializada exige um profissional da categoria Especialista. O profissional Dra. Ana é da categoria Clínico geral.",
+    "path": "/consultas" }
+  ```
+
+  | Status | `codigo` | Exceção / situação |
+  |---|---|---|
+  | `400` | `REGRA_NEGOCIO` | `RegraNegocioException` |
+  | `400` | `DADOS_INVALIDOS` · `REQUISICAO_INVALIDA` · `PARAMETRO_INVALIDO` | Campos inválidos · JSON malformado · parâmetro com valor inválido |
+  | `404` | `RECURSO_NAO_ENCONTRADO` · `ROTA_NAO_ENCONTRADA` | `RecursoNaoEncontradoException` · rota inexistente |
+  | `405` | `METODO_NAO_PERMITIDO` | Método HTTP não permitido |
+  | `409` | `CHOQUE_HORARIO` | `ChoqueHorarioException` (agenda do profissional) |
+  | `409` | `ATENDIMENTO_INDISPONIVEL` | `AtendimentoIndisponivelException` (agenda do paciente ou sala cirúrgica) |
+  | `409` | `QUARTO_INDISPONIVEL` · `QUARTO_SEM_VAGAS` | `QuartoIndisponivelException` · `QuartoSemVagasException` |
+  | `409` | `VIOLACAO_INTEGRIDADE` · `CONFLITO_CONCORRENCIA` | Restrição do banco · alteração simultânea |
+  | `415` | `MIDIA_NAO_SUPORTADA` | Corpo que não é JSON |
+  | `422` | `PROFISSIONAL_INCOMPATIVEL` | `ProfissionalIncompativelException` |
+  | `500` | `ERRO_INTERNO` | Erro inesperado (detalhes apenas no log do servidor) |
+
+* **Padrão das mensagens:** frase completa terminada em ponto, que identifica o recurso e o motivo, sem detalhes técnicos. As mensagens de "não encontrado" são geradas por `TipoRecurso` (ex.: `Paciente não encontrado com ID: 5.`, `Internação não encontrada com ID: 3.`).
 
 ---
 
@@ -94,8 +109,18 @@ src/main/java/com/hospital/
    * Data de nascimento no passado e idade máxima de 130 anos. A idade é calculada e devolvida pela API.
    * Pacientes com consultas, internações ou cirurgias registradas **não podem ser excluídos** (preservação do histórico).
 
-2. **Profissionais de Saúde (`ProfissionalSaudeService`)**:
-   * Registro Profissional (CRM/COREN) único. Campos obrigatórios: Nome, Registro e Especialidade.
+2. **Profissionais de Saúde (`ProfissionalSaudeService`) — Compatibilidade e habilitação**:
+   * Registro profissional (CRM) único. Campos obrigatórios: nome, registro e categoria (`CLINICO_GERAL`, `ESPECIALISTA`, `CIRURGIAO`), que não pode ser alterada depois do cadastro.
+   * Especialistas e cirurgiões (`ProfissionalEspecializado`) exigem **especialidade** e **RQE** (Registro de Qualificação de Especialista, só números). O clínico geral não tem RQE.
+   * **Matriz de compatibilidade** (definida em `CategoriaProfissional` e aplicada por `CompatibilidadeProfissional`):
+
+     | Categoria | Rotina | Especializada | Emergência | Cirurgia |
+     |---|---|---|---|---|
+     | Clínico geral | ✅ | ❌ | ✅ | ❌ |
+     | Especialista | ✅ | ✅ na própria especialidade, com RQE | ✅ | ❌ |
+     | Cirurgião | ✅ | ❌ | ✅ | ✅ com especialidade cirúrgica e RQE |
+
+   * A compatibilidade é verificada ao agendar ou atualizar consultas e ao agendar cirurgias, **antes de consultar a agenda**; um profissional incompatível ou sem habilitação gera `ProfissionalIncompativelException` (`422`).
 
 3. **Quartos (`QuartoService`) — Herança e Polimorfismo**:
    * `Quarto` é abstrato; cada tipo é uma subclasse criada pela fábrica `TipoQuarto.novoQuarto()`:
@@ -151,6 +176,8 @@ src/main/java/com/hospital/
 * `GET /profissionais` — Listar todos os profissionais de saúde.
 * `GET /profissionais/{id}` — Buscar profissional por ID.
 * `GET /profissionais/especialidade/{especialidade}` — Pesquisar especialistas por área.
+* `GET /profissionais/aptos?modalidade=ESPECIALIZADA&especialidade=Cardiologia` — Profissionais aptos para a modalidade (e especialidade) informada, segundo a matriz de compatibilidade.
+* `GET /profissionais/aptos/cirurgia` — Cirurgiões habilitados (especialidade cirúrgica e RQE) para procedimentos.
 * `PUT /profissionais/{id}` — Atualizar os dados do profissional sem alterar sua categoria.
 * `DELETE /profissionais/{id}` — Excluir profissional somente quando não houver histórico associado.
 
@@ -239,7 +266,7 @@ A aplicação está configurada para conectar ao PostgreSQL hospedado no Supabas
 * `DB_URL`: URL JDBC do PostgreSQL (padrão: `jdbc:postgresql://db.shluawyyxdnitwcaagwx.supabase.co:5432/postgres?sslmode=require`)
 * `DB_USERNAME`: Usuário do banco (padrão: `postgres`)
 * `DB_PASSWORD`: Senha do banco definida no Supabase
-> **Banco criado em versões anteriores?** Execute [`docs/sql/ajuste_banco_sprint2.sql`](docs/sql/ajuste_banco_sprint2.sql) no SQL Editor do Supabase (detalhes em [`docs/BANCO_DE_DADOS.md`](docs/BANCO_DE_DADOS.md)).
+> **Banco criado em versões anteriores?** Execute [`docs/sql/ajuste_banco_sprint2.sql`](docs/sql/ajuste_banco_sprint2.sql) e depois [`docs/sql/ajuste_banco_sprint3.sql`](docs/sql/ajuste_banco_sprint3.sql) no SQL Editor do Supabase. O esquema é apenas validado (`ddl-auto=validate`), então a aplicação não inicia sem essas colunas (detalhes em [`docs/BANCO_DE_DADOS.md`](docs/BANCO_DE_DADOS.md)).
 
 ### Executar a API e o Front-end
 ```bash
