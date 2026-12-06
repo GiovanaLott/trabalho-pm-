@@ -4,7 +4,7 @@ import com.hospital.dtos.ConclusaoCirurgiaDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoDTO;
 import com.hospital.dtos.ProcedimentoCirurgicoRequestDTO;
 import com.hospital.entidades.Paciente;
-import com.hospital.entidades.Cirurgiao;
+import com.hospital.entidades.CompatibilidadeProfissional;
 import com.hospital.entidades.ProcedimentoCirurgico;
 import com.hospital.entidades.ProfissionalSaude;
 import com.hospital.entidades.StatusCirurgia;
@@ -49,10 +49,7 @@ public class ProcedimentoCirurgicoService {
         ProfissionalSaude cirurgiao = profissionalRepository.findById(dto.getCirurgiaoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.CIRURGIAO, dto.getCirurgiaoId()));
 
-        if (!(cirurgiao instanceof Cirurgiao)) {
-            throw new RegraNegocioException(
-                    "O profissional informado deve pertencer à categoria cirurgião.");
-        }
+        CompatibilidadeProfissional.verificarCirurgia(cirurgiao);
 
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico();
         procedimento.setDescricao(dto.getDescricao());

@@ -54,6 +54,10 @@ public class ConsultaService {
         ProfissionalSaude profissional = profissionalRepository.findById(dto.getProfissionalId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, dto.getProfissionalId()));
 
+        // Compatibilidade do profissional verificada antes da agenda: um profissional que não pode
+        // realizar a modalidade é recusado de imediato (422), sem consultar horários.
+        CompatibilidadeProfissional.verificarConsulta(profissional, modalidade, dto.getEspecialidade());
+
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),
                 dto.getDataHora().plusMinutes(duracaoMinutos), null, null);
@@ -125,6 +129,8 @@ public class ConsultaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
         ProfissionalSaude profissional = profissionalRepository.findById(dto.getProfissionalId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PROFISSIONAL, dto.getProfissionalId()));
+        CompatibilidadeProfissional.verificarConsulta(profissional, consulta.getModalidade(), dto.getEspecialidade());
+
         int duracaoMinutos = dto.getDuracaoMinutos() != null ? dto.getDuracaoMinutos() : 30;
 
         agendaService.validarDisponibilidade(profissional.getId(), dto.getDataHora(),

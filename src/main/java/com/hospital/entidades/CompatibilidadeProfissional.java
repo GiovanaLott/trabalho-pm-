@@ -97,6 +97,21 @@ public final class CompatibilidadeProfissional {
         lancarSeIncompativel(avaliarConsultaEspecializada(profissional, especialidadeRequerida));
     }
 
+    /**
+     * Verifica o profissional para uma consulta: na modalidade especializada com especialidade
+     * informada, exige a habilitação completa; nas demais, a compatibilidade da categoria.
+     * A obrigatoriedade da própria especialidade é validada pela {@link ConsultaEspecializada}.
+     */
+    public static void verificarConsulta(ProfissionalSaude profissional, ModalidadeAtendimento modalidade,
+                                         String especialidadeRequerida) {
+        if (modalidade == ModalidadeAtendimento.ESPECIALIZADA
+                && especialidadeRequerida != null && !especialidadeRequerida.isBlank()) {
+            verificarConsultaEspecializada(profissional, especialidadeRequerida);
+        } else {
+            verificarModalidade(profissional, modalidade);
+        }
+    }
+
     public static void verificarCirurgia(ProfissionalSaude profissional) {
         lancarSeIncompativel(avaliarCirurgia(profissional));
     }
