@@ -44,6 +44,48 @@ class AtendimentoValidacaoTest {
     }
 
     @Test
+    void consultaEspecializadaDeveAceitarEspecialidadeComEspacosEMaiusculas() {
+        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", " cardiologia ", null, null);
+        ConsultaEspecializada consulta = new ConsultaEspecializada(null, paciente, profissional,
+                amanha, "Avaliação", null, SituacaoConsulta.AGENDADA, " CARDIOLOGIA ");
+
+        assertDoesNotThrow(consulta::validarCondicoesAtendimento);
+    }
+
+    @Test
+    void consultaEspecializadaDeveRejeitarEspecialidadeDiferente() {
+        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", "Ortopedia", null, null);
+        ConsultaEspecializada consulta = new ConsultaEspecializada(null, paciente, profissional,
+                amanha, "Avaliação", null, SituacaoConsulta.AGENDADA, "Cardiologia");
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                consulta::validarCondicoesAtendimento);
+
+        assertTrue(erro.getMessage().contains("não possui especialidade compatível"));
+    }
+
+    @Test
+    void consultaEspecializadaDeveRejeitarEspecialidadeNaoCadastrada() {
+        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", null, null, null);
+        ConsultaEspecializada consulta = new ConsultaEspecializada(null, paciente, profissional,
+                amanha, "Avaliação", null, SituacaoConsulta.AGENDADA, "Cardiologia");
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                consulta::validarCondicoesAtendimento);
+
+        assertTrue(erro.getMessage().contains("não possui especialidade cadastrada"));
+    }
+
+    @Test
+    void consultaEspecializadaDeveRejeitarEspecialidadeCadastradaEmBranco() {
+        Especialista profissional = new Especialista(2L, "Dra. Ana", "CRM-2", " ", null, null);
+        ConsultaEspecializada consulta = new ConsultaEspecializada(null, paciente, profissional,
+                amanha, "Avaliação", null, SituacaoConsulta.AGENDADA, "Cardiologia");
+
+        assertThrows(RegraNegocioException.class, consulta::validarCondicoesAtendimento);
+    }
+
+    @Test
     void emergenciaTambemDeveValidarInicioEDuracaoComuns() {
         AtendimentoEmergencia emergencia = new AtendimentoEmergencia(null, paciente,
                 new ClinicoGeral(3L, "Dra. Carla", "CRM-3", null, null),
