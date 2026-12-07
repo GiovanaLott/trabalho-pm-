@@ -65,6 +65,7 @@ class AtendimentoEmergencia {
 class ProcedimentoCirurgico {
   +String tipo
   +String descricao
+  +String codigoSala
   +LocalDateTime inicioEfetivo
   +LocalDateTime fimEfetivo
   +StatusCirurgia situacao
@@ -228,3 +229,51 @@ GlobalExceptionHandler ..> RespostaErro : gera
 ```
 
 Cada exceção informa o seu `TipoErro` (status HTTP, título e código); o `GlobalExceptionHandler` trata todas com um único método e devolve sempre um `RespostaErro`.
+
+## Módulo Funcional e Indicadores (Sprint 3)
+
+```mermaid
+classDiagram
+direction LR
+class ProcessadorDados {
+  <<utility>>
+  +filtrar(Collection, Predicate)$ List
+  +filtrarEOrdenar(Collection, Predicate, Comparator)$ List
+  +contar(Collection, Predicate)$ long
+  +agruparEContar(Collection, Predicate, Function)$ Map
+  +combinar(Predicate...)$ Predicate
+}
+class FiltrosAtendimento {
+  <<utility>>
+  +porPaciente(Long)$ Predicate
+  +porProfissional(Long)$ Predicate
+  +porSituacao(String)$ Predicate
+  +porModalidade(String)$ Predicate
+  +noPeriodo(LocalDateTime, LocalDateTime)$ Predicate
+}
+class FiltrosQuarto {
+  <<utility>>
+  +disponiveisParaInternacao()$ Predicate
+  +ocupados()$ Predicate
+  +porMaisVagasDisponiveis()$ Comparator
+}
+class OrdenadoresAtendimento {
+  <<utility>>
+  +porPrioridadeEmergencia()$ Comparator
+  +consultaPorPrioridadeEmergencia()$ Comparator
+  +atendimentoPorInicioDesc()$ Comparator
+}
+class IndicadoresService {
+  +consultarAtendimentos(Predicate, Comparator) List
+  +listarEmergenciasOrdenadasPorPrioridade(boolean) List
+  +consultarQuantidadeConsultasPorPeriodo(LocalDateTime, LocalDateTime, boolean) ConsultasPorPeriodoDTO
+  +consultarAtendimentosPorModalidade(Predicate) List
+  +consultarIndicadorQuartos() IndicadorQuartosDTO
+  +consultarAtendimentosPorProfissional(Predicate) List
+  +gerarPainelIndicadores(LocalDateTime, LocalDateTime, boolean) PainelIndicadoresDTO
+}
+IndicadoresService ..> ProcessadorDados : usa
+IndicadoresService ..> FiltrosAtendimento : usa
+IndicadoresService ..> FiltrosQuarto : usa
+IndicadoresService ..> OrdenadoresAtendimento : usa
+```
