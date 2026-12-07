@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Hospital Saúde — Sprints 1 e 2</title>
+    <title>Hospital Saúde — Sistema Hospitalar</title>
     <link rel="icon" href="data:,">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,12 +22,13 @@
         <button class="menu-link" data-tab="pacientes">Pacientes</button>
         <button class="menu-link" data-tab="profissionais">Profissionais</button>
         <button class="menu-link" data-tab="consultas">Consultas</button>
+        <button class="menu-link" data-tab="cirurgias">Cirurgias</button>
         <button class="menu-link" data-tab="internacoes">Internações</button>
         <button class="menu-link" data-tab="quartos">Quartos</button>
         <button class="menu-link" data-tab="indicadores">Indicadores</button>
         <button class="menu-link" data-tab="historico">Histórico médico</button>
     </nav>
-    <p class="sidebar-footer">PUC Minas · Sprints 1 e 2</p>
+    <p class="sidebar-footer">PUC Minas · Sprints 1, 2 e 3</p>
 </aside>
 <div class="app-frame">
     <header class="topbar">
@@ -66,10 +67,15 @@
                 <span id="consulta-count">0 consultas</span>
             </div><div id="consultas-lista" class="data-list"></div>
         </section>
+        <section id="cirurgias" class="screen">
+            <div class="title-row"><div><h1>Procedimentos cirúrgicos</h1><p>Agendamento cirúrgico com validação de cirurgião (RQE), sala e fluxo operatório.</p></div><button class="btn secondary" data-toggle-form="cirurgia-form">Nova cirurgia</button></div>
+            <form id="cirurgia-form" class="panel form-panel"><div class="panel-heading"><h2>Agendar cirurgia</h2><button type="button" class="text-button" data-cancel-form="cirurgia-form">Limpar</button></div><div class="form-grid"><label>Paciente *<select name="pacienteId" data-options="pacientes" required></select></label><label>Cirurgião responsável *<select name="cirurgiaoId" data-options="profissionais" required></select></label><label>Tipo de cirurgia *<input name="tipo" required placeholder="Ex: Cirurgia geral"></label><label>Código da sala<input name="codigoSala" maxlength="50" placeholder="Ex: CC-01"></label><label>Data *<input name="data" type="date" required></label><label>Início previsto *<input name="horarioInicioPrevisto" type="time" required></label><label>Fim previsto<input name="horarioFimPrevisto" type="time"></label><label class="wide">Descrição do procedimento *<input name="descricao" required maxlength="150"></label><label class="wide">Observações pré-operatórias<textarea name="observacoesPreOperatorias"></textarea></label></div><button class="btn primary" type="submit">Agendar cirurgia</button></form>
+            <div class="list-toolbar"><span id="cirurgia-count">0 cirurgias</span></div><div id="cirurgias-lista" class="data-list"></div>
+        </section>
         <section id="internacoes" class="screen">
             <div class="title-row"><div><h1>Internações</h1><p>Admissão, alta e cancelamento com controle de leitos.</p></div><button class="btn secondary" data-toggle-form="internacao-form">Nova internação</button></div>
             <form id="internacao-form" class="panel form-panel"><div class="panel-heading"><h2>Nova admissão</h2><button type="button" class="text-button" data-cancel-form="internacao-form">Limpar</button></div><div class="form-grid"><label>Paciente *<select name="pacienteId" data-options="pacientes" required></select></label><label>Profissional responsável *<select name="profissionalId" data-options="profissionais" required></select></label><label>Quarto disponível *<select name="quartoId" data-options="quartos" required></select></label><label>Entrada<input name="dataEntrada" type="datetime-local"></label><label>Previsão de alta<input name="dataPrevistaAlta" type="date"></label><label class="wide">Observações<textarea name="observacoes"></textarea></label></div><button class="btn primary" type="submit">Registrar internação</button></form>
-            <div class="list-toolbar"><span id="internacao-count">0 internações</span></div><div id="internacoes-lista" class="data-list"></div>
+            <div class="list-toolbar filter-bar"><select id="internacao-filtro-status" aria-label="Filtrar internações por status"><option value="">Todas as situações</option><option value="EM_ANDAMENTO">Em andamento</option><option value="ALTA">Alta</option><option value="CANCELADA">Cancelada</option></select><span id="internacao-count">0 internações</span></div><div id="internacoes-lista" class="data-list"></div>
         </section>
         <section id="quartos" class="screen">
             <div class="title-row"><div><h1>Quartos</h1><p>Capacidade, disponibilidade e manutenção.</p></div><button class="btn secondary" data-toggle-form="quarto-form">Novo quarto</button></div>
