@@ -7,6 +7,9 @@ import com.hospital.excecoes.ChoqueHorarioException;
 import com.hospital.excecoes.RecursoNaoEncontradoException;
 import com.hospital.excecoes.TipoRecurso;
 import com.hospital.excecoes.RegraNegocioException;
+import com.hospital.funcional.FiltrosAtendimento;
+import com.hospital.funcional.OrdenadoresAtendimento;
+import com.hospital.funcional.ProcessadorDados;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.PacienteRepository;
 import com.hospital.repositorios.ProfissionalSaudeRepository;
@@ -14,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -190,9 +195,56 @@ public class ConsultaService {
 
     @Transactional(readOnly = true)
     public List<ConsultaDTO> buscarEmergenciasAguardando() {
-        return consultaRepository.findEmergenciasAguardandoAvaliacao().stream()
+        return ProcessadorDados.filtrarEOrdenar(
+                        consultaRepository.findEmergenciasAguardandoAvaliacao(),
+                        null,
+                        OrdenadoresAtendimento.consultaPorPrioridadeEmergencia())
+                .stream()
                 .map(ConsultaDTO::new)
                 .collect(Collectors.toList());
+    }
+
+    /** Consulta flexível utilizando {@link Predicate} e {@link Comparator}. */
+    @Transactional(readOnly = true)
+    public List<ConsultaDTO> consultar(Predicate<Consulta> criterio, Comparator<Consulta> ordenacao) {
+        return ProcessadorDados.filtrarEOrdenar(consultaRepository.findAll(), criterio, ordenacao)
+                .stream()
+                .map(ConsultaDTO::new)
+                .toList();
+    }
+
+    /** Filtra consultas por critérios opcionais combinados via {@link Predicate} e ordenação funcional. */
+    @Transactional(readOnly = true)
+    public List<ConsultaDTO> filtrar(Long pacienteId,
+                                     Long profissionalId,
+                                     SituacaoConsulta situacao,
+                                     ModalidadeAtendimento modalidade,
+                                     LocalDateTime inicio,
+                                     LocalDateTime fim,
+                                     boolean ordenarPorPrioridade) {
+        if (inicio != null && fim != null && fim.isBefore(inicio)) {
+            throw new RegraNegocioException("A data final do período não pode ser anterior à data inicial.");
+        }
+        Predicate<Consulta> criterio = ProcessadorDados.combinar(
+                FiltrosAtendimento.consultaPorPaciente(pacienteId),
+                FiltrosAtendimento.consultaPorProfissional(profissionalId),
+                FiltrosAtendimento.consultaPorSituacao(situacao),
+                FiltrosAtendimento.consultaPorModalidade(modalidade),
+                (inicio != null || fim != null) ? FiltrosAtendimento.consultaNoPeriodo(inicio, fim) : null
+        );
+        Comparator<Consulta> ordenacao = ordenarPorPrioridade
+                ? OrdenadoresAtendimento.consultaPorPrioridadeEmergencia()
+                : OrdenadoresAtendimento.consultaPorDataHoraAsc();
+        return consultar(criterio, ordenacao);
+    }
+
+    /** Lista atendimentos de emergência ordenados pela classificação de prioridade. */
+    @Transactional(readOnly = true)
+    public List<ConsultaDTO> listarEmergenciasOrdenadasPorPrioridade(boolean apenasAguardando) {
+        Predicate<Consulta> criterio = apenasAguardando
+                ? FiltrosAtendimento.emergenciaAguardandoAvaliacao()
+                : FiltrosAtendimento.apenasEmergencias();
+        return consultar(criterio, OrdenadoresAtendimento.consultaPorPrioridadeEmergencia());
     }
 
     @Transactional
