@@ -1,6 +1,9 @@
 # Sistema de Informação Hospitalar
 
 Trabalho Prático desenvolvido para a disciplina de **Programação Modular** do curso de Engenharia de Software da **Pontifícia Universidade Católica de Minas Gerais (PUC Minas)**.
+
+**Integrantes:** Bernardo · Giovana Lott · Guilherme Oliveira · Sofia de Abreu Botelho Romualdo
+
 ---
 
 ## 📌 Visão Geral do Sistema
@@ -18,24 +21,26 @@ O **Sistema de Informação Hospitalar** é uma aplicação desenvolvida em **Ja
 
 ---
 
-## 🎨 Entregáveis da Sprint 1
+## 📦 Artefatos e Documentação (Sprints 1, 2 e 3)
 
-A Sprint 1 contempla os seguintes artefatos exigidos:
+O projeto reúne todos os artefatos exigidos ao longo das três sprints:
 
-1. **Front-end funcional**:
-   * Interface visual construída em HTML5 e CSS3 (localizada em `src/main/resources/static/`).
-   * Acessível diretamente pelo navegador em `http://localhost:8080/` ao executar a aplicação Spring Boot, ou abrindo diretamente o arquivo `index.html`.
-   * Contempla telas integradas para: *Visão Geral*, *Pacientes*, *Profissionais*, *Consultas*, *Cirurgias*, *Internações*, *Quartos*, *Indicadores* e *Histórico Médico*.
+1. **Front-end integrado à API REST**:
+   * Interface web responsiva construída em HTML5, CSS3 e JavaScript (em `src/main/resources/static/`).
+   * Acessível em `http://localhost:8080/` ao executar a aplicação Spring Boot.
+   * Telas integradas para: *Visão Geral*, *Pacientes*, *Profissionais*, *Consultas*, *Cirurgias*, *Internações*, *Quartos*, *Indicadores* e *Histórico Médico*.
 
 2. **Diagrama de Classes**:
-   * Documento com representação visual em Mermaid e código PlantUML disponível em [`docs/DIAGRAMA_CLASSES.md`](docs/DIAGRAMA_CLASSES.md).
+   * Diagrama atualizado (domínio, exceções e módulo funcional) disponível em [`docs/DIAGRAMA_CLASSES.md`](docs/DIAGRAMA_CLASSES.md), [`docs/diagrama-classes.mmd`](docs/diagrama-classes.mmd), [`docs/diagrama-classes.svg`](docs/diagrama-classes.svg) e [`docs/Diagrama_classes.jpeg`](docs/Diagrama_classes.jpeg).
 
 3. **Cartões CRC**:
-   * Cartões no modelo acadêmico (Classe, Responsabilidades, Colaborações) disponíveis em [`docs/CARTOES_CRC.md`](docs/CARTOES_CRC.md).
+   * Cartões no modelo acadêmico (Classe, Responsabilidades, Colaborações) disponíveis em [`docs/crc.md`](docs/crc.md) e na versão final em PDF [`docs/Cartões CRC - Sistema Hospitalar (Versão Final).pdf`](docs/Cart%C3%B5es%20CRC%20-%20Sistema%20Hospitalar%20(Vers%C3%A3o%20Final).pdf).
 
-4. **Controllers Básicas (Responsabilidade da Sofia)**:
-   * [`PacienteController`](src/main/java/com/hospital/controladores/PacienteController.java)
-   * [`ProfissionalController`](src/main/java/com/hospital/controladores/ProfissionalController.java)
+4. **Banco de Dados e Persistência**:
+   * Justificativa técnica da escolha do PostgreSQL (Supabase), perfis de execução e migrações em [`docs/BANCO_DE_DADOS.md`](docs/BANCO_DE_DADOS.md), [`docs/sql/ajuste_banco_sprint2.sql`](docs/sql/ajuste_banco_sprint2.sql) e [`docs/sql/ajuste_banco_sprint3.sql`](docs/sql/ajuste_banco_sprint3.sql).
+
+5. **Interfaces Funcionais e Indicadores Gerenciais (`com.hospital.funcional`)**:
+   * Filtragem, ordenação, contagem e agrupamento parametrizados por `Predicate`, `Comparator` e `Function` (`ProcessadorDados`, `FiltrosAtendimento`, `FiltrosQuarto`, `OrdenadoresAtendimento` e `IndicadoresService`), evitando duplicação de métodos.
 
 ---
 
@@ -297,7 +302,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 ```
 
 * **Front-end**: Acesse `http://localhost:8080/` no navegador.
-* **API REST**: Endpoints disponíveis na porta `8080` (ex: `/pacientes`, `/profissionais`, `/consultas`, `/internacoes`, `/quartos`, `/historico`).
+* **API REST**: Endpoints disponíveis na porta `8080` (`/pacientes`, `/profissionais`, `/consultas`, `/procedimentos`, `/internacoes`, `/quartos`, `/atendimentos`, `/indicadores`, `/historico`).
 
 ### Executar os Testes Automatizados (Serviços e API REST)
 Os testes utilizam automaticamente o banco H2 em memória, garantindo execução rápida, idempotente e sem dependência de rede. A suíte inclui testes unitários (entidades e services, com Mockito), testes de controller (`@WebMvcTest`), testes de repositório (`@DataJpaTest`) e testes de integração da API completa (`HospitalApiIntegrationTest`, com `@SpringBootTest`), que também garantem que a aplicação consegue iniciar:
