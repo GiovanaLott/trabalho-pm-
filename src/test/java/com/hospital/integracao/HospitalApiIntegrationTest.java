@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -409,5 +410,76 @@ class HospitalApiIntegrationTest {
 
         leituraB.incrementarOcupacao();  // em memória ainda parece haver vaga...
         assertThrows(ObjectOptimisticLockingFailureException.class, () -> quartoRepository.save(leituraB));
+    }
+
+    @Test
+    @DisplayName("Filtros funcionais, ordenação de emergências por prioridade e indicadores funcionam de ponta a ponta")
+    void filtrosFuncionaisEIndicadoresNaApi() throws Exception {
+        long pacienteId = criarPaciente("Patrícia Rocha", "741.258.963-64");
+        long outroPacienteId = criarPaciente("Rafael Nogueira", "852.369.741-19");
+        long clinicoId = idDe(enviar("POST", "/profissionais", Map.of(
+                "nome", "Dra. Sofia Lima", "registroProfissional", "CRM-IT-IND-1", "categoria", "CLINICO_GERAL"))
+                .andExpect(status().isCreated()).andReturn());
+
+        LocalDateTime base = LocalDateTime.now().plusDays(20).withHour(9).withMinute(0).withSecond(0).withNano(0);
+
+        // Agenda duas emergências com prioridades diferentes (BAIXA criada primeiro, CRITICA depois)
+        long baixaId = idDe(enviar("POST", "/consultas", Map.of(
+                "pacienteId", pacienteId, "profissionalId", clinicoId,
+                "dataHora", base.toString(), "motivoConsulta", "Corte superficial",
+                "modalidade", "EMERGENCIA", "prioridade", "BAIXA"))
+                .andExpect(status().isCreated()).andReturn());
+
+        long criticaId = idDe(enviar("POST", "/consultas", Map.of(
+                "pacienteId", outroPacienteId, "profissionalId", clinicoId,
+                "dataHora", base.plusHours(2).toString(), "motivoConsulta", "Insuficiência respiratória",
+                "modalidade", "EMERGENCIA", "prioridade", "CRITICA"))
+                .andExpect(status().isCreated()).andReturn());
+
+        // Avança uma consulta de rotina até CONCLUIDA (AGENDADA -> EM_ATENDIMENTO -> CONCLUIDA)
+        long rotinaId = idDe(enviar("POST", "/consultas", Map.of(
+                "pacienteId", pacienteId, "profissionalId", clinicoId,
+                "dataHora", base.plusHours(4).toString(), "motivoConsulta", "Avaliação periódica",
+                "modalidade", "ROTINA"))
+                .andExpect(status().isCreated()).andReturn());
+
+        mockMvc.perform(put("/consultas/{id}/iniciar", rotinaId)).andExpect(status().isOk());
+        mockMvc.perform(put("/consultas/{id}/concluir", rotinaId).param("observacoesMedicas", "Paciente estável."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("CONCLUIDA"));
+
+        // Emergências ordenadas por prioridade: CRITICA aparece antes de BAIXA
+        mockMvc.perform(get("/consultas/emergencias/prioridade"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(criticaId))
+                .andExpect(jsonPath("$[0].prioridade").value("CRITICA"))
+                .andExpect(jsonPath("$[?(@.id == " + baixaId + ")]").isNotEmpty());
+
+        // Filtros unificados de atendimentos (por paciente e por situação)
+        mockMvc.perform(get("/atendimentos/paciente/{id}", pacienteId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get("/atendimentos").param("profissionalId", String.valueOf(clinicoId)).param("situacao", "CONCLUIDA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(rotinaId));
+
+        // Indicadores gerenciais (período, modalidade, quartos e profissional)
+        mockMvc.perform(get("/indicadores/consultas-por-periodo")
+                        .param("inicio", base.minusHours(1).toString())
+                        .param("fim", base.plusHours(6).toString())
+                        .param("apenasConcluidas", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalConsultas").value(1));
+
+        mockMvc.perform(get("/indicadores/painel")
+                        .param("inicio", base.minusHours(1).toString())
+                        .param("fim", base.plusHours(6).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consultasPorPeriodo.totalConsultas").value(3))
+                .andExpect(jsonPath("$.atendimentosPorModalidade.length()").value(4))
+                .andExpect(jsonPath("$.quartos.totalQuartos").isNumber())
+                .andExpect(jsonPath("$.atendimentosPorProfissional[?(@.profissionalId == " + clinicoId + ")].totalAtendimentos", contains(3)));
     }
 }
