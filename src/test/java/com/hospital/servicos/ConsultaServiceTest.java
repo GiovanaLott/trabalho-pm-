@@ -290,4 +290,27 @@ class ConsultaServiceTest {
                 () -> consultaService.agendarConsulta(dto));
         assertTrue(erro.getMessage().contains("RQE"));
     }
+
+    @Test
+    @DisplayName("Deve filtrar consultas combinando critérios com Predicate e ordenar emergências por prioridade")
+    void deveFiltrarConsultasEOrdenarEmergenciasPorPrioridade() {
+        AtendimentoEmergencia baixa = new AtendimentoEmergencia(1L, paciente, profissional,
+                dataHoraFutura, "Leve", null, SituacaoConsulta.AGENDADA, PrioridadeAtendimento.BAIXA);
+        AtendimentoEmergencia critica = new AtendimentoEmergencia(2L, paciente, profissional,
+                dataHoraFutura.plusMinutes(10), "Grave", null, SituacaoConsulta.AGENDADA, PrioridadeAtendimento.CRITICA);
+        ConsultaRotina rotina = new ConsultaRotina(3L, paciente, profissional,
+                dataHoraFutura.plusHours(1), "Rotina", null, SituacaoConsulta.CONCLUIDA);
+
+        when(consultaRepository.findAll()).thenReturn(List.of(baixa, critica, rotina));
+
+        List<ConsultaDTO> emergencias = consultaService.listarEmergenciasOrdenadasPorPrioridade(false);
+        assertEquals(2, emergencias.size());
+        assertEquals(PrioridadeAtendimento.CRITICA, emergencias.get(0).getPrioridade());
+        assertEquals(PrioridadeAtendimento.BAIXA, emergencias.get(1).getPrioridade());
+
+        List<ConsultaDTO> concluidas = consultaService.filtrar(1L, 1L, SituacaoConsulta.CONCLUIDA,
+                ModalidadeAtendimento.ROTINA, null, null, false);
+        assertEquals(1, concluidas.size());
+        assertEquals(3L, concluidas.get(0).getId());
+    }
 }

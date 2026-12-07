@@ -285,4 +285,41 @@ class ConsultaControllerTest {
                 .andExpect(jsonPath("$.message").value("Consulta especializada exige um profissional da categoria Especialista."))
                 .andExpect(jsonPath("$.path").value("/consultas"));
     }
+
+    @Test
+    @DisplayName("GET /consultas/emergencias/prioridade deve retornar emergências ordenadas por prioridade")
+    void deveListarEmergenciasPorPrioridade() throws Exception {
+        ConsultaDTO critica = new ConsultaDTO();
+        critica.setId(2L);
+        critica.setModalidade(ModalidadeAtendimento.EMERGENCIA);
+        critica.setPrioridade(PrioridadeAtendimento.CRITICA);
+
+        when(consultaService.listarEmergenciasOrdenadasPorPrioridade(false)).thenReturn(List.of(critica));
+
+        mockMvc.perform(get("/consultas/emergencias/prioridade"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].prioridade").value("CRITICA"));
+    }
+
+    @Test
+    @DisplayName("GET /consultas com parâmetros de filtro deve delegar ao filtro funcional")
+    void deveFiltrarConsultasPorParametros() throws Exception {
+        ConsultaDTO c = new ConsultaDTO();
+        c.setId(7L);
+        c.setSituacao(SituacaoConsulta.AGENDADA);
+        c.setModalidade(ModalidadeAtendimento.ROTINA);
+
+        when(consultaService.filtrar(1L, 2L, SituacaoConsulta.AGENDADA, ModalidadeAtendimento.ROTINA, null, null, false))
+                .thenReturn(List.of(c));
+
+        mockMvc.perform(get("/consultas")
+                        .param("pacienteId", "1")
+                        .param("profissionalId", "2")
+                        .param("situacao", "AGENDADA")
+                        .param("modalidade", "ROTINA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7));
+    }
 }
