@@ -174,3 +174,33 @@
 
 - Responsabilidades: converter qualquer exceção em `RespostaErro` padronizada (status, título, código, mensagem, rota e erros por campo), sem expor detalhes internos.
 - Colaborações: `HospitalException`, `TipoErro`, `RespostaErro`, controladores.
+
+## AtendimentoIndisponivelException
+
+- Responsabilidades: sinalizar conflito de agenda do paciente, do profissional ou da sala cirúrgica no período solicitado, respondendo `409`.
+- Colaborações: `RegraNegocioException`, `AgendaService`, `ConsultaService`, `ProcedimentoCirurgicoService`.
+
+## QuartoSemVagasException
+
+- Responsabilidades: sinalizar tentativa de internar paciente em quarto sem vagas disponíveis ou com capacidade máxima atingida, respondendo `409`.
+- Colaborações: `QuartoLotadoException`, `QuartoIndisponivelException`, `Quarto`, `InternacaoService`.
+
+## ProcessadorDados
+
+- Responsabilidades: centralizar operações genéricas de filtragem, ordenação, contagem, agrupamento e composição de critérios por meio das interfaces funcionais `Predicate`, `Comparator` e `Function`.
+- Colaborações: `FiltrosAtendimento`, `FiltrosQuarto`, `OrdenadoresAtendimento`, `IndicadoresService`, `ConsultaService`.
+
+## FiltrosAtendimento e FiltrosQuarto
+
+- Responsabilidades: fornecer fábricas de predicados (`Predicate`) combináveis para filtrar consultas, cirurgias, atendimentos unificados e quartos sem duplicação de código.
+- Colaborações: `Atendimento`, `Consulta`, `ProcedimentoCirurgico`, `Quarto`, `ProcessadorDados`, `IndicadoresService`.
+
+## OrdenadoresAtendimento
+
+- Responsabilidades: fornecer comparadores (`Comparator`) para ordenar atendimentos por data/horário e priorizar a fila de emergências (`CRITICA` -> `ALTA` -> `MODERADA` -> `BAIXA`).
+- Colaborações: `Atendimento`, `AtendimentoEmergencia`, `PrioridadeAtendimento`, `ProcessadorDados`, `IndicadoresService`.
+
+## IndicadoresService
+
+- Responsabilidades: gerar consultas filtradas unificadas, fila de emergências por prioridade e indicadores gerenciais (consultas por período, atendimentos por modalidade, ocupação de quartos e atendimentos por profissional) usando interfaces funcionais.
+- Colaborações: `ProcessadorDados`, `FiltrosAtendimento`, `FiltrosQuarto`, `OrdenadoresAtendimento`, `ConsultaRepository`, `ProcedimentoCirurgicoRepository`, `QuartoRepository`, `ProfissionalSaudeRepository`, `IndicadoresController`, `AtendimentoController`.
