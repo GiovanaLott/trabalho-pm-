@@ -24,6 +24,7 @@
         <button class="menu-link" data-tab="consultas">Consultas</button>
         <button class="menu-link" data-tab="internacoes">Internações</button>
         <button class="menu-link" data-tab="quartos">Quartos</button>
+        <button class="menu-link" data-tab="indicadores">Indicadores</button>
         <button class="menu-link" data-tab="historico">Histórico médico</button>
     </nav>
     <p class="sidebar-footer">PUC Minas · Sprints 1 e 2</p>
@@ -54,7 +55,16 @@
         <section id="consultas" class="screen">
             <div class="title-row"><div><h1>Consultas</h1><p>Agenda com verificação de conflitos por intervalo.</p></div><button class="btn secondary" data-toggle-form="consulta-form">Nova consulta</button></div>
             <form id="consulta-form" class="panel form-panel"><input type="hidden" name="id"><div class="panel-heading"><h2>Agendamento</h2><button type="button" class="text-button" data-cancel-form="consulta-form">Limpar</button></div><div class="form-grid"><label>Paciente *<select name="pacienteId" data-options="pacientes" required></select></label><label>Profissional *<select name="profissionalId" data-options="profissionais" required></select></label><label>Início *<input name="dataHora" type="datetime-local" required></label><label>Duração (minutos) *<input name="duracaoMinutos" type="number" min="1" value="30" required></label><label>Modalidade *<select name="modalidade"><option value="ROTINA">Rotina</option><option value="ESPECIALIZADA">Especializada</option><option value="EMERGENCIA">Emergência</option></select></label><label>Especialidade requerida<input name="especialidade"></label><label>Prioridade<select name="prioridade"><option value="">Não se aplica</option><option value="BAIXA">Baixa</option><option value="MODERADA">Moderada</option><option value="ALTA">Alta</option><option value="CRITICA">Crítica</option></select></label><label class="wide">Motivo *<input name="motivoConsulta" required></label><label class="wide">Observações<textarea name="observacoesMedicas"></textarea></label></div><button class="btn primary" type="submit">Salvar agendamento</button></form>
-            <div class="list-toolbar"><span id="consulta-count">0 consultas</span></div><div id="consultas-lista" class="data-list"></div>
+            <div class="list-toolbar filter-bar">
+                <select id="consulta-filtro-paciente" data-options="pacientes" aria-label="Filtrar por paciente"></select>
+                <select id="consulta-filtro-profissional" data-options="profissionais" aria-label="Filtrar por profissional"></select>
+                <select id="consulta-filtro-situacao" aria-label="Filtrar por situação"><option value="">Todas as situações</option><option value="AGENDADA">Agendada</option><option value="CONFIRMADA">Confirmada</option><option value="EM_ATENDIMENTO">Em atendimento</option><option value="CONCLUIDA">Concluída</option><option value="CANCELADA">Cancelada</option><option value="NAO_COMPARECEU">Não compareceu</option></select>
+                <select id="consulta-filtro-modalidade" aria-label="Filtrar por modalidade"><option value="">Todas as modalidades</option><option value="ROTINA">Rotina</option><option value="ESPECIALIZADA">Especializada</option><option value="EMERGENCIA">Emergência</option></select>
+                <button class="btn secondary" id="filtrar-consultas" type="button">Filtrar</button>
+                <button class="btn secondary" id="ordenar-emergencias" type="button">Emergências por prioridade</button>
+                <button class="text-button" id="limpar-filtros-consultas" type="button">Limpar</button>
+                <span id="consulta-count">0 consultas</span>
+            </div><div id="consultas-lista" class="data-list"></div>
         </section>
         <section id="internacoes" class="screen">
             <div class="title-row"><div><h1>Internações</h1><p>Admissão, alta e cancelamento com controle de leitos.</p></div><button class="btn secondary" data-toggle-form="internacao-form">Nova internação</button></div>
@@ -64,7 +74,17 @@
         <section id="quartos" class="screen">
             <div class="title-row"><div><h1>Quartos</h1><p>Capacidade, disponibilidade e manutenção.</p></div><button class="btn secondary" data-toggle-form="quarto-form">Novo quarto</button></div>
             <form id="quarto-form" class="panel form-panel"><div class="panel-heading"><h2>Dados do quarto</h2><button type="button" class="text-button" data-cancel-form="quarto-form">Limpar</button></div><div class="form-grid"><label>Identificação *<input name="numeroIdentificacao" required maxlength="20"></label><label>Andar *<input name="andar" type="number" min="0" required></label><label>Capacidade *<input name="capacidadeMaxima" type="number" min="1" required></label><label>Tipo *<select name="tipo"><option value="ENFERMARIA">Enfermaria</option><option value="APARTAMENTO">Apartamento</option><option value="UTI">UTI</option><option value="ISOLAMENTO">Isolamento</option></select></label><label class="check"><input name="permiteAcompanhante" type="checkbox"> Permite acompanhante</label><label>Tipo de isolamento<select name="tipoIsolamento"><option value="">Não se aplica</option><option value="CONTATO">Contato</option><option value="GOTICULAS">Gotículas</option><option value="AEROSSOIS">Aerossóis</option></select></label></div><button class="btn primary" type="submit">Salvar quarto</button></form>
-            <div class="list-toolbar"><span id="quarto-count">0 quartos</span></div><div id="quartos-lista" class="room-grid"></div>
+            <div class="list-toolbar"><label class="check"><input id="quarto-apenas-disponiveis" type="checkbox"> Apenas quartos disponíveis</label><span id="quarto-count">0 quartos</span></div><div id="quartos-lista" class="room-grid"></div>
+        </section>
+        <section id="indicadores" class="screen">
+            <div class="title-row"><div><h1>Indicadores gerenciais</h1><p>Consultas por período, atendimentos por modalidade e profissional, quartos e fila de emergência.</p></div><button class="btn primary" id="atualizar-indicadores" type="button">Atualizar indicadores</button></div>
+            <div class="panel filter-bar"><label>Início<input id="ind-inicio" type="datetime-local"></label><label>Fim<input id="ind-fim" type="datetime-local"></label><label class="check"><input id="ind-apenas-concluidas" type="checkbox"> Apenas concluídas</label><button class="btn secondary" id="aplicar-periodo-indicadores" type="button">Aplicar período</button></div>
+            <div class="kpi-strip"><div><span>Consultas no período</span><strong id="ind-total-consultas">—</strong></div><div><span>Quartos disponíveis</span><strong id="ind-quartos-disponiveis">—</strong></div><div><span>Quartos ocupados</span><strong id="ind-quartos-ocupados">—</strong></div><div><span>Taxa de ocupação</span><strong id="ind-taxa-ocupacao">—</strong></div></div>
+            <div class="indicators-grid">
+                <article class="panel"><h2>Atendimentos por modalidade</h2><div id="ind-modalidades" class="summary-list"></div></article>
+                <article class="panel"><h2>Atendimentos por profissional</h2><div id="ind-profissionais" class="data-list"></div></article>
+            </div>
+            <article class="panel"><h2>Emergências ordenadas por prioridade</h2><div id="ind-emergencias" class="data-list"></div></article>
         </section>
         <section id="historico" class="screen">
             <div class="title-row"><div><h1>Histórico médico</h1><p>Consultas, internações e cirurgias em um único prontuário.</p></div></div>
