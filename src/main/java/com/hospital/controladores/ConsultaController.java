@@ -6,10 +6,12 @@ import com.hospital.entidades.ModalidadeAtendimento;
 import com.hospital.entidades.SituacaoConsulta;
 import com.hospital.servicos.ConsultaService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -29,8 +31,21 @@ public class ConsultaController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ConsultaDTO>> listarTodas() {
-        return ResponseEntity.ok(consultaService.listarTodas());
+    public ResponseEntity<List<ConsultaDTO>> listarTodas(
+            @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId,
+            @RequestParam(required = false) SituacaoConsulta situacao,
+            @RequestParam(required = false) ModalidadeAtendimento modalidade,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
+            @RequestParam(defaultValue = "false") boolean ordenarPorPrioridade) {
+        boolean semFiltros = pacienteId == null && profissionalId == null && situacao == null
+                && modalidade == null && inicio == null && fim == null && !ordenarPorPrioridade;
+        if (semFiltros) {
+            return ResponseEntity.ok(consultaService.listarTodas());
+        }
+        return ResponseEntity.ok(consultaService.filtrar(
+                pacienteId, profissionalId, situacao, modalidade, inicio, fim, ordenarPorPrioridade));
     }
 
     @GetMapping("/{id}")
@@ -73,6 +88,12 @@ public class ConsultaController {
     @GetMapping("/emergencias/aguardando")
     public ResponseEntity<List<ConsultaDTO>> buscarEmergenciasAguardando() {
         return ResponseEntity.ok(consultaService.buscarEmergenciasAguardando());
+    }
+
+    @GetMapping("/emergencias/prioridade")
+    public ResponseEntity<List<ConsultaDTO>> listarEmergenciasPorPrioridade(
+            @RequestParam(defaultValue = "false") boolean apenasAguardando) {
+        return ResponseEntity.ok(consultaService.listarEmergenciasOrdenadasPorPrioridade(apenasAguardando));
     }
 
     @PutMapping("/{id}/confirmar")
