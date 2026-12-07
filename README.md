@@ -14,7 +14,7 @@ O **Sistema de Informação Hospitalar** é uma aplicação desenvolvida em **Ja
 * Controle de **internações hospitalares** e altas médicas;
 * Gestão de **procedimentos cirúrgicos**;
 * Consulta unificada do **histórico médico / prontuário** dos pacientes;
-* Interface web responsiva e funcional, integrada aos endpoints das Sprints 1 e 2.
+* Interface web responsiva e funcional, integrada aos endpoints das Sprints 1, 2 e 3 (incluindo cirurgias, filtros funcionais e painel de indicadores).
 
 ---
 
@@ -25,7 +25,7 @@ A Sprint 1 contempla os seguintes artefatos exigidos:
 1. **Front-end funcional**:
    * Interface visual construída em HTML5 e CSS3 (localizada em `src/main/resources/static/`).
    * Acessível diretamente pelo navegador em `http://localhost:8080/` ao executar a aplicação Spring Boot, ou abrindo diretamente o arquivo `index.html`.
-   * Contempla telas integradas para: *Visão Geral*, *Pacientes*, *Profissionais*, *Consultas*, *Internações*, *Quartos* e *Histórico Médico*.
+   * Contempla telas integradas para: *Visão Geral*, *Pacientes*, *Profissionais*, *Consultas*, *Cirurgias*, *Internações*, *Quartos*, *Indicadores* e *Histórico Médico*.
 
 2. **Diagrama de Classes**:
    * Documento com representação visual em Mermaid e código PlantUML disponível em [`docs/DIAGRAMA_CLASSES.md`](docs/DIAGRAMA_CLASSES.md).
@@ -46,7 +46,8 @@ O projeto adota uma **Arquitetura em Camadas (Layered Architecture)** com separa
 ```
 src/main/java/com/hospital/
 ├── controladores/     # Camada de Apresentação (REST Controllers)
-├── servicos/          # Camada de Negócio (Regras, validações e transações)
+├── servicos/          # Camada de Negócio (Regras, validações, agenda e indicadores)
+├── funcional/         # Interfaces funcionais (Predicate, Comparator, Function) e processamento genérico
 ├── repositorios/      # Camada de Acesso a Dados (Spring Data JPA)
 ├── entidades/         # Camada de Domínio / Entidades ORM (JPA)
 ├── dtos/              # Objetos de Transferência de Dados (Data Transfer Objects)
@@ -198,13 +199,14 @@ src/main/java/com/hospital/
 
 ### 📅 Consultas (`/consultas`)
 * `POST /consultas` — Agendar nova consulta médica (rotina, especializada ou emergência).
-* `GET /consultas` — Listar todas as consultas.
+* `GET /consultas` — Listar consultas com filtros opcionais combináveis via `Predicate` (`?pacienteId=&profissionalId=&situacao=&modalidade=&inicio=&fim=&ordenarPorPrioridade=`).
 * `GET /consultas/{id}` — Buscar consulta por ID.
 * `GET /consultas/paciente/{pacienteId}` — Listar consultas de um paciente.
 * `GET /consultas/profissional/{profissionalId}` — Listar consultas de um profissional.
 * `GET /consultas/situacao/{situacao}` — Filtrar consultas por situação (`AGENDADA`, `CONFIRMADA`, `EM_ATENDIMENTO`, etc.).
 * `GET /consultas/modalidade/{modalidade}` — Filtrar consultas por modalidade (`ROTINA`, `ESPECIALIZADA`, `EMERGENCIA`).
 * `GET /consultas/emergencias/aguardando` — Listar atendimentos de emergência aguardando avaliação médica.
+* `GET /consultas/emergencias/prioridade` — Listar atendimentos de emergência ordenados por prioridade (`CRITICA` → `ALTA` → `MODERADA` → `BAIXA`) via `Comparator` (`?apenasAguardando=true|false`).
 * `PUT /consultas/{id}/confirmar` — Confirmar presença na consulta agendada.
 * `PUT /consultas/{id}/iniciar` — Iniciar atendimento médico (passa para `EM_ATENDIMENTO`).
 * `PUT /consultas/{id}/concluir` — Concluir atendimento médico registrando observações clínicas.
@@ -241,6 +243,20 @@ src/main/java/com/hospital/
 
 ### 📂 Histórico Médico (`/historico`)
 * `GET /historico/paciente/{pacienteId}` — Obter prontuário consolidado do paciente.
+
+### 🔎 Atendimentos Unificados (`/atendimentos`)
+* `GET /atendimentos` — Filtrar atendimentos (consultas e cirurgias) com composição de `Predicate` (`?pacienteId=&profissionalId=&situacao=&modalidade=&inicio=&fim=`).
+* `GET /atendimentos/paciente/{pacienteId}` — Consultar todos os atendimentos de determinado paciente.
+* `GET /atendimentos/profissional/{profissionalId}` — Filtrar atendimentos por profissional responsável.
+* `GET /atendimentos/situacao/{situacao}` — Filtrar atendimentos por situação.
+* `GET /atendimentos/emergencias/prioridade` — Ordenar atendimentos de emergência conforme classificação de prioridade (`?apenasAguardando=true|false`).
+
+### 📊 Indicadores Gerenciais (`/indicadores`)
+* `GET /indicadores/painel` — Painel consolidado com todos os indicadores (`?inicio=&fim=&apenasConcluidas=`).
+* `GET /indicadores/consultas-por-periodo` — Quantidade de consultas em determinado período (`?inicio=&fim=&apenasConcluidas=`).
+* `GET /indicadores/atendimentos-por-modalidade` — Quantidade de atendimentos agrupados por modalidade (`ROTINA`, `ESPECIALIZADA`, `EMERGENCIA`, `CIRURGIA`).
+* `GET /indicadores/quartos` — Quantidade de quartos disponíveis, ocupados, em manutenção e taxa de ocupação.
+* `GET /indicadores/atendimentos-por-profissional` — Quantidade de atendimentos por profissional de saúde (total, consultas e cirurgias).
 
 ---
 
