@@ -20,6 +20,17 @@ class AtendimentoValidacaoTest {
     private final LocalDateTime amanha = LocalDateTime.now().plusDays(1).withSecond(0).withNano(0);
 
     @Test
+    void consultaConcluidaNaoPodeVoltarParaAgendada() {
+        ConsultaRotina consulta = new ConsultaRotina(null, paciente,
+                new ClinicoGeral(1L, "Dra. Ana", "CRM-1", null, null),
+                amanha, "Acompanhamento", null, SituacaoConsulta.EM_ATENDIMENTO);
+        consulta.concluir("Concluída");
+
+        assertThrows(RegraNegocioException.class,
+                () -> consulta.transitarPara(SituacaoConsulta.AGENDADA));
+    }
+
+    @Test
     void consultaDeRotinaDeveValidarDadosComunsEMotivo() {
         ConsultaRotina consulta = new ConsultaRotina(null, paciente,
                 new ClinicoGeral(1L, "Dra. Ana", "CRM-1", null, null),
