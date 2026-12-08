@@ -43,6 +43,9 @@ public class ProfissionalSaudeService {
 
     @Transactional
     public ProfissionalSaudeDTO cadastrar(ProfissionalSaudeDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados do profissional são obrigatórios.");
+        }
         if (profissionalRepository.existsByRegistroProfissional(dto.getRegistroProfissional())) {
             throw new RegraNegocioException("Já existe um profissional cadastrado com o registro: " + dto.getRegistroProfissional() + ".");
         }

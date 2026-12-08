@@ -61,6 +61,12 @@ class ProfissionalSaudeServiceTest {
     }
 
     @Test
+    void cadastrar_DeveExigirDados() {
+        assertThrows(RegraNegocioException.class, () -> profissionalService.cadastrar(null));
+        verifyNoInteractions(profissionalRepository, consultaRepository, internacaoRepository, procedimentoRepository);
+    }
+
+    @Test
     void cadastrar_ComSucesso() {
         when(profissionalRepository.existsByRegistroProfissional(profissionalDTO.getRegistroProfissional())).thenReturn(false);
         when(profissionalRepository.save(any(ProfissionalSaude.class))).thenReturn(profissional);
