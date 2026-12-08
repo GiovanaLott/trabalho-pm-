@@ -48,6 +48,9 @@ public class PacienteService {
 
     @Transactional
     public PacienteDTO cadastrar(PacienteDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados do paciente são obrigatórios.");
+        }
         String cpf = normalizarCpf(dto.getCpf());
         if (pacienteRepository.existsByCpf(cpf)) {
             throw new RegraNegocioException("Já existe um paciente cadastrado com o CPF: " + cpf + ".");

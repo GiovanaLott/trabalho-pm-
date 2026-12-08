@@ -56,6 +56,12 @@ class PacienteServiceTest {
 
     @Test
     @DisplayName("Cadastra paciente com CPF válido")
+    void cadastrar_DeveExigirDados() {
+        assertThrows(RegraNegocioException.class, () -> pacienteService.cadastrar(null));
+        verifyNoInteractions(pacienteRepository, consultaRepository, internacaoRepository, procedimentoRepository);
+    }
+
+    @Test
     void cadastrar_ComSucesso() {
         when(pacienteRepository.existsByCpf(CPF)).thenReturn(false);
         when(pacienteRepository.save(any(Paciente.class))).thenReturn(paciente);
