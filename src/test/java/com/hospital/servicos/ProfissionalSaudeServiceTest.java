@@ -61,6 +61,12 @@ class ProfissionalSaudeServiceTest {
     }
 
     @Test
+    void listarAptos_DeveExigirModalidade() {
+        assertThrows(RegraNegocioException.class, () -> profissionalService.listarAptos(null, null));
+        verifyNoInteractions(profissionalRepository);
+    }
+
+    @Test
     void cadastrar_DeveExigirDados() {
         assertThrows(RegraNegocioException.class, () -> profissionalService.cadastrar(null));
         verifyNoInteractions(profissionalRepository, consultaRepository, internacaoRepository, procedimentoRepository);
