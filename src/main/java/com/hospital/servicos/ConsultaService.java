@@ -161,6 +161,9 @@ public class ConsultaService {
 
     @Transactional(readOnly = true)
     public List<ConsultaDTO> buscarPorPaciente(Long pacienteId) {
+        if (pacienteId == null) {
+            throw new RegraNegocioException("O identificador do paciente é obrigatório para consulta.");
+        }
         return consultaRepository.findByPacienteId(pacienteId).stream()
                 .map(ConsultaDTO::new)
                 .collect(Collectors.toList());
