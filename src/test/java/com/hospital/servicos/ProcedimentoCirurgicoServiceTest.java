@@ -75,6 +75,12 @@ class ProcedimentoCirurgicoServiceTest {
     }
 
     @Test
+    void agendar_DeveExigirDadosDoProcedimento() {
+        assertThrows(RegraNegocioException.class, () -> procedimentoService.agendar(null));
+        verifyNoInteractions(pacienteRepository, profissionalRepository, procedimentoRepository);
+    }
+
+    @Test
     @DisplayName("Deve agendar procedimento cirúrgico com sucesso")
     void agendar_ComSucesso() {
         ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(

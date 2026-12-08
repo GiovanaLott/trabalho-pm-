@@ -43,6 +43,9 @@ public class ProcedimentoCirurgicoService {
 
     @Transactional
     public ProcedimentoCirurgicoDTO agendar(ProcedimentoCirurgicoRequestDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados do procedimento cirúrgico são obrigatórios.");
+        }
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 
