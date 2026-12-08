@@ -188,6 +188,17 @@ class IndicadoresServiceTest {
     }
 
     @Test
+    void deveAceitarPeriodoComInicioEQuaseFimIguais() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 12, 1, 10, 0);
+        when(consultaRepository.findAll()).thenReturn(List.of());
+
+        ConsultasPorPeriodoDTO resultado = indicadoresService.consultarQuantidadeConsultasPorPeriodo(
+                inicio, inicio, false);
+
+        assertEquals(0L, resultado.totalConsultas());
+    }
+
+    @Test
     @DisplayName("Indicador: deve calcular quantidade de consultas em determinado período")
     void deveCalcularConsultasPorPeriodo() {
         when(consultaRepository.findAll()).thenReturn(List.of(
