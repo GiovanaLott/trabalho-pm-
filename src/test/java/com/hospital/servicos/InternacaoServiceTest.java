@@ -56,6 +56,12 @@ class InternacaoServiceTest {
     }
 
     @Test
+    void realizarInternacao_DeveExigirDados() {
+        assertThrows(RegraNegocioException.class, () -> internacaoService.realizarInternacao(null));
+        verifyNoInteractions(pacienteRepository, profissionalRepository, quartoRepository, internacaoRepository);
+    }
+
+    @Test
     void realizarInternacao_ComSucesso() {
         InternacaoRequestDTO dto = new InternacaoRequestDTO(1L, 1L, 1L, LocalDateTime.now(), LocalDate.now().plusDays(5), "Pós-operatório");
 

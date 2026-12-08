@@ -38,6 +38,9 @@ public class InternacaoService {
 
     @Transactional
     public InternacaoDTO realizarInternacao(InternacaoRequestDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados da internação são obrigatórios.");
+        }
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 
