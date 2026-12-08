@@ -55,6 +55,12 @@ class QuartoServiceTest {
 
     @Test
     @DisplayName("Cadastra quarto sem tipo como enfermaria, vazio e disponível")
+    void cadastrarQuarto_DeveExigirDados() {
+        assertThrows(RegraNegocioException.class, () -> quartoService.cadastrarQuarto(null));
+        verifyNoInteractions(quartoRepository, internacaoRepository);
+    }
+
+    @Test
     void cadastrarQuarto_ComSucesso() {
         QuartoDTO dto = novoQuarto("101-A", null, 2);
         dto.setOcupacaoAtual(5);                  // deve ser ignorado

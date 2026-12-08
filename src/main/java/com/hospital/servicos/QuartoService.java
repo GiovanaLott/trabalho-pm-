@@ -49,6 +49,9 @@ public class QuartoService {
 
     @Transactional
     public QuartoDTO cadastrarQuarto(QuartoDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados do quarto são obrigatórios.");
+        }
         String numero = dto.getNumeroIdentificacao() != null ? dto.getNumeroIdentificacao().trim() : null;
         if (numero != null && quartoRepository.existsByNumeroIdentificacao(numero)) {
             throw new RegraNegocioException("Já existe um quarto cadastrado com a identificação: " + numero + ".");
