@@ -8,6 +8,7 @@ import com.hospital.entidades.SituacaoConsulta;
 import com.hospital.entidades.StatusCirurgia;
 import com.hospital.excecoes.AtendimentoIndisponivelException;
 import com.hospital.excecoes.ChoqueHorarioException;
+import com.hospital.excecoes.RegraNegocioException;
 import com.hospital.repositorios.ConsultaRepository;
 import com.hospital.repositorios.ProcedimentoCirurgicoRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,14 @@ class AgendaServiceTest {
         paciente = new Paciente(1L, "Paciente", "123.456.789-09", LocalDate.of(1990, 1, 1),
                 "31991111111", "Rua A", "paciente@email.com");
         inicio = LocalDateTime.of(2030, 5, 10, 10, 0);
+    }
+
+    @Test
+    void deveRejeitarIntervaloSemFimPosterior() {
+        assertThrows(RegraNegocioException.class,
+                () -> agendaService.validarDisponibilidade(7L, inicio, inicio, null, null));
+        assertThrows(RegraNegocioException.class,
+                () -> agendaService.validarDisponibilidadePaciente(1L, inicio.plusHours(1), inicio, null, null));
     }
 
     @Test
