@@ -171,6 +171,9 @@ public class ConsultaService {
 
     @Transactional(readOnly = true)
     public List<ConsultaDTO> buscarPorProfissional(Long profissionalId) {
+        if (profissionalId == null) {
+            throw new RegraNegocioException("O identificador do profissional é obrigatório para consulta.");
+        }
         return consultaRepository.findByProfissionalId(profissionalId).stream()
                 .map(ConsultaDTO::new)
                 .collect(Collectors.toList());
