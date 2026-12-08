@@ -182,6 +182,9 @@ public class ConsultaService {
 
     @Transactional(readOnly = true)
     public List<ConsultaDTO> buscarPorModalidade(ModalidadeAtendimento modalidade) {
+        if (modalidade == null) {
+            throw new RegraNegocioException("A modalidade é obrigatória para realizar a pesquisa.");
+        }
         Class<? extends Consulta> tipo = switch (modalidade) {
             case ROTINA -> ConsultaRotina.class;
             case ESPECIALIZADA -> ConsultaEspecializada.class;

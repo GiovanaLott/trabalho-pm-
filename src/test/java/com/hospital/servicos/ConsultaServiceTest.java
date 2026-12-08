@@ -58,6 +58,12 @@ class ConsultaServiceTest {
     }
 
     @Test
+    void buscarPorModalidade_DeveExigirModalidade() {
+        assertThrows(RegraNegocioException.class, () -> consultaService.buscarPorModalidade(null));
+        verifyNoInteractions(consultaRepository);
+    }
+
+    @Test
     @DisplayName("Deve agendar consulta de rotina com sucesso")
     void agendarConsulta_ComSucesso() {
         ConsultaRequestDTO dto = new ConsultaRequestDTO(1L, 1L, dataHoraFutura, "Rotina", "Sem queixas");
