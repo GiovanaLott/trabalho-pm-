@@ -51,6 +51,12 @@ class ProcessadorDadosEFiltrosTest {
     }
 
     @Test
+    void deveExigirClassificadorAoAgrupar() {
+        assertThrows(NullPointerException.class,
+                () -> ProcessadorDados.agruparEContar(List.of("a"), null));
+    }
+
+    @Test
     @DisplayName("Deve combinar múltiplos Predicates ignorando critérios nulos")
     void deveCombinarMultiplosPredicates() {
         LocalDateTime dt1 = LocalDateTime.of(2026, 12, 10, 9, 0);
