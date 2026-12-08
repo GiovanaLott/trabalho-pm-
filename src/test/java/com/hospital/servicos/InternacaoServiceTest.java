@@ -139,6 +139,17 @@ class InternacaoServiceTest {
     }
 
     @Test
+    void cancelarInternacao_DeveLancarExcecao_QuandoJaCancelada() {
+        Internacao internacao = new Internacao(10L, paciente, profissional, quarto,
+                LocalDateTime.now().minusDays(1), LocalDate.now().plusDays(2), null,
+                "Observações", StatusInternacao.CANCELADA);
+        when(internacaoRepository.findById(10L)).thenReturn(Optional.of(internacao));
+
+        assertThrows(RegraNegocioException.class, () -> internacaoService.cancelarInternacao(10L));
+        verify(quartoRepository, never()).save(any(Quarto.class));
+    }
+
+    @Test
     void cancelarInternacao_ComSucesso_DeveDecrementarOcupacaoDoQuarto() {
         quarto.setOcupacaoAtual(1);
         Internacao internacao = new Internacao(10L, paciente, profissional, quarto, LocalDateTime.now().minusDays(1), LocalDate.now().plusDays(2), null, "Observações", StatusInternacao.EM_ANDAMENTO);
