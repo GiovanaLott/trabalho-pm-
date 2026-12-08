@@ -64,6 +64,12 @@ class ConsultaServiceTest {
     }
 
     @Test
+    void buscarPorSituacao_DeveExigirSituacao() {
+        assertThrows(RegraNegocioException.class, () -> consultaService.buscarPorSituacao(null));
+        verifyNoInteractions(consultaRepository);
+    }
+
+    @Test
     void buscarPorPaciente_DeveExigirIdentificador() {
         assertThrows(RegraNegocioException.class, () -> consultaService.buscarPorPaciente(null));
         verifyNoInteractions(consultaRepository);

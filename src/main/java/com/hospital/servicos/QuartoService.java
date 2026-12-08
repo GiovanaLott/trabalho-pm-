@@ -133,6 +133,9 @@ public class QuartoService {
 
     @Transactional
     public QuartoDTO atualizar(Long id, QuartoUpdateDTO dto) {
+        if (dto == null) {
+            throw new RegraNegocioException("Os dados de atualização do quarto são obrigatórios.");
+        }
         Quarto quarto = buscarEntidade(id);
 
         if (dto.getNumeroIdentificacao() != null) {

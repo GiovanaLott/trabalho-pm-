@@ -46,6 +46,12 @@ public class ProcedimentoCirurgicoService {
         if (dto == null) {
             throw new RegraNegocioException("Os dados do procedimento cirúrgico são obrigatórios.");
         }
+        if (dto.getData() == null || dto.getHorarioInicioPrevisto() == null) {
+            throw new RegraNegocioException("A data e o horário de início da cirurgia são obrigatórios.");
+        }
+        if (LocalDateTime.of(dto.getData(), dto.getHorarioInicioPrevisto()).isBefore(LocalDateTime.now())) {
+            throw new RegraNegocioException("A cirurgia não pode ser agendada para o passado.");
+        }
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(TipoRecurso.PACIENTE, dto.getPacienteId()));
 

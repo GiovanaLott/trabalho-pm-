@@ -81,6 +81,16 @@ class ProcedimentoCirurgicoServiceTest {
     }
 
     @Test
+    void agendar_DeveRejeitarDataNoPassado() {
+        ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(
+                "Apendicectomia", 1L, 2L, LocalDate.now().minusDays(1), LocalTime.of(8, 0), "Jejum");
+        request.setTipo("Cirurgia geral");
+
+        assertThrows(RegraNegocioException.class, () -> procedimentoService.agendar(request));
+        verifyNoInteractions(pacienteRepository, profissionalRepository, procedimentoRepository);
+    }
+
+    @Test
     @DisplayName("Deve agendar procedimento cirúrgico com sucesso")
     void agendar_ComSucesso() {
         ProcedimentoCirurgicoRequestDTO request = new ProcedimentoCirurgicoRequestDTO(

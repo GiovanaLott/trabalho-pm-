@@ -181,6 +181,9 @@ public class ConsultaService {
 
     @Transactional(readOnly = true)
     public List<ConsultaDTO> buscarPorSituacao(SituacaoConsulta situacao) {
+        if (situacao == null) {
+            throw new RegraNegocioException("A situação é obrigatória para consulta.");
+        }
         return consultaRepository.findBySituacao(situacao).stream()
                 .map(ConsultaDTO::new)
                 .collect(Collectors.toList());

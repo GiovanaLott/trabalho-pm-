@@ -167,6 +167,12 @@ class QuartoServiceTest {
     }
 
     @Test
+    void atualizar_DeveExigirDados() {
+        assertThrows(RegraNegocioException.class, () -> quartoService.atualizar(1L, null));
+        verifyNoInteractions(quartoRepository, internacaoRepository);
+    }
+
+    @Test
     @DisplayName("Não reduz a capacidade abaixo da ocupação atual")
     void atualizar_DeveLancarExcecao_QuandoCapacidadeMenorQueOcupacao() {
         Quarto cheio = new Enfermaria(1L, "101-A", 1, 4, 3, StatusQuarto.DISPONIVEL);
